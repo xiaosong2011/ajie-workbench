@@ -376,7 +376,7 @@ const nowTs=()=>Date.now();
 function makeRec(o={}){return Object.assign({id:uid(),_ts:nowTs(),_del:false},o);}
 function blankLedger(){return{board:0,matWash:0,matBoard:0,matOther:0};}
 function defaultLedger(){const o={};BASE_MONTHS.forEach(m=>o[m]=blankLedger());return o;}
-function defaultParams(){return{rent:1800,water:1200,salaryMM:4000,salaryStaff:4000,otherFixed:300,priceSmall:55,priceLarge:95,priceBoard:80,priceGoods:60,ratioWash:.85,ratioBoard:0,ratioGoods:.15,days:30};}
+function defaultParams(){return{rent:1800,water:1200,salaryMM:4000,salaryStaff:4000,otherFixed:300,priceSmall:55,priceLarge:120,priceBoard:80,priceGoods:60,ratioWash:.85,ratioBoard:0,ratioGoods:.15,days:30};}
 /* ===== 门店价格表：展示页与服务目录共用同一份数据 ===== */
 const PRICE_DATA=[
  {kind:'table',id:'dogGroom',title:'🐶 狗狗美容洗护',firstCol:'体重(kg)',wide:true,cols:['基础洗护','精致洗护','剃毛','美容剃剪','美容精剪'],rate:.1,catFor:ci=>ci<2?'洗护':'美容',name:(c,t)=>'狗狗'+c+'·'+t+'kg',
@@ -414,6 +414,22 @@ function reconcileCatalog(){
   (S.serviceCatalog||[]).forEach(s=>{const a=byName[s.name];if(!a){if(!s._del){s._del=true;s._ts=nowTs();touched=true;}return;}if(s._del){s._del=false;touched=true;}if(num(s.price)!==num(a.price)||String(s.category)!==String(a.category)||num(s.cost)!==num(a.cost)||num(s.commissionRate)!==num(a.commissionRate)){s.price=a.price;s.category=a.category;s.cost=a.cost;s.commissionRate=a.commissionRate;s._ts=nowTs();touched=true;}});
   const live=new Set((S.serviceCatalog||[]).filter(s=>!s._del).map(s=>s.name));auth.forEach(a=>{if(!live.has(a.name)){S.serviceCatalog.push(makeRec(Object.assign({_ts:nowTs()},a)));touched=true;}});
   if(touched)changed();return touched;
+}
+/* 按价目表计算保本测算用的参考均价：小/中型洗护取狗狗基础洗护0-15kg均值，大型/精选取15-30kg基础+精致均值，寄养取狗狗单笼均值 */
+function priceTableAvg(){
+  const mean=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
+  const dog=PRICE_DATA.find(b=>b.id==='dogGroom'),board=PRICE_DATA.find(b=>b.id==='dogBoard');
+  const small=dog.rows.filter(r=>['0-3','3-6','6-10','10-15'].includes(r[0])).map(r=>num(r[1])).filter(v=>v>0);
+  const large=dog.rows.filter(r=>['15-20','20-25','25-30'].includes(r[0])).flatMap(r=>[num(r[1]),num(r[2])]).filter(v=>v>0);
+  const boardPrices=board.rows.map(r=>num(r[1])).filter(v=>v>0);
+  return{priceSmall:mean(small),priceLarge:mean(large),priceBoard:mean(boardPrices)};
+}
+function alignPriceParams(){
+  if(!S.params)return false;
+  if(num(S.params.priceAligned)>=2)return false;
+  const a=priceTableAvg();if(!a.priceSmall||!a.priceLarge||!a.priceBoard)return false;
+  S.params.priceSmall=a.priceSmall;S.params.priceLarge=a.priceLarge;S.params.priceBoard=a.priceBoard;S.params.priceAligned=2;
+  changed();return true;
 }
 /* ===== 按体重自动取价（服务项目来自价目表） ===== */
 function svcTemplate(name){return String(name||'').trim().replace(/·?\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*kg/i,'').replace(/·?\s*>\s*\d+(?:\.\d+)?\s*kg/i,'').replace(/·$/,'').trim();}
@@ -455,7 +471,7 @@ const fmt=n=>(n===''||n==null||isNaN(n))?'—':Math.round(n).toLocaleString('zh-
 const fmt1=n=>(n===''||n==null||isNaN(n))?'—':(Math.round(n*10)/10).toLocaleString('zh-CN');
 const pct=n=>(n===''||n==null||isNaN(n))?'—':(n*100).toFixed(1)+'%';
 const money=v=>Math.round((num(v)+Number.EPSILON)*100)/100;
-let S=loadLocal();seedPriceList();reconcileCatalog();
+let S=loadLocal();seedPriceList();reconcileCatalog();alignPriceParams();
 function monthOf(d){if(!d)return '';const t=new Date(d);if(isNaN(t))return '';const m=t.getMonth()+1;return t.getFullYear()+'-'+(m<10?'0':'')+m;}
 function localDate(input){const d=input===undefined?new Date():(input instanceof Date?input:new Date(input));const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`;}
 function localDateTime(d=new Date()){return localDate(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
@@ -616,7 +632,7 @@ function exportCSV(type){
 function exportBackup(){downloadFile(`Happy小狗宠物店-完整备份-${localDate()}.json`,JSON.stringify(S,null,2),'application/json;charset=utf-8');toast('完整 JSON 备份已导出');}
 let pendingImport=null;
 function handleImportFile(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const r=new FileReader();r.onload=()=>{try{const data=JSON.parse(r.result);if(!data||typeof data!=='object'||!data.params)throw new Error('文件格式不正确或不是本系统备份');pendingImport=data;openBizModal('从备份恢复',`<div class="note mb-3">检测到备份文件：<b>${esc(f.name)}</b><br>请选择恢复方式：</div><div class="flex gap-2 flex-wrap"><button class="btn btn-accent flex-1" onclick="doImport('merge')">合并（推荐）</button><button class="btn flex-1" style="background:#fff1f0;color:#c0392b;border:1px solid #e0b4b0" onclick="doImport('replace')">覆盖还原</button></div><div class="note mt-3" style="color:var(--bad)">合并：保留现有数据，仅补回备份中更新或缺失的记录，不删除现有。<br>覆盖：清空当前所有数据，以备份为准（不可撤销，建议先导出当前备份）。</div>`);}catch(e){toast('导入失败：'+(e.message||'文件无法解析'));}};r.readAsText(f);}
-function doImport(mode){if(!pendingImport)return;const data=pendingImport;closeBizModal();if(mode==='replace'){S=migrateState(data);}else{S=mergeStates(S,data);}seedPriceList();reconcileCatalog();saveLocal();pendingImport=null;changed();render();toast(mode==='replace'?'已从备份覆盖还原':'已合并备份数据');}
+function doImport(mode){if(!pendingImport)return;const data=pendingImport;closeBizModal();if(mode==='replace'){S=migrateState(data);}else{S=mergeStates(S,data);}seedPriceList();reconcileCatalog();alignPriceParams();saveLocal();pendingImport=null;changed();render();toast(mode==='replace'?'已从备份覆盖还原':'已合并备份数据');}
 
 /* ===== 商品、采购与库存 ===== */
 function renderInventory(){
@@ -1146,7 +1162,7 @@ function onManualMargin(v){S.manualMargin=v===''?'':v;S._fieldTs.manualMargin=no
 
 /* ===== 参数设置 ===== */
 const FIXED=[['rent','房租','每月固定'],['water','水电费','洗护用水多，含保底'],['salaryMM','妹妹工资','底薪，可按实际改'],['salaryStaff','洗护员工工资','底薪+提成保底'],['otherFixed','其他固定费用','设备维护、垃圾费、平台费等']];
-const PRICE=[['priceSmall','小/中型洗护均价','洗澡+吹干打包价中间值'],['priceLarge','大型/精洗均价','大狗、长毛、精洗套餐'],['priceBoard','寄养单价（元/床/天）','短期寄养日均'],['priceGoods','用品类客单价','驱虫、零食、浴液等']];
+const PRICE=[['priceSmall','小/中型洗护均价','价目表：狗狗基础洗护 0-15kg 均值'],['priceLarge','大型/精洗均价','价目表：狗狗 15-30kg 基础+精致均值'],['priceBoard','寄养单价（元/床/天）','价目表：狗狗单笼寄养均值'],['priceGoods','用品类客单价','驱虫、零食、浴液等']];
 const RATIO=[['ratioWash','洗护营收占比','无寄养时寄养填0',1],['ratioBoard','寄养营收占比','无寄养填 0',1],['ratioGoods','用品营收占比','零食驱虫等',1],['days','月营业天数','保本按天折算',0]];
 function renderParams(){
   const mk=(arr,isR)=>arr.map(([k,label,desc,pc])=>{const disp=isR&&pc?Math.round(num(S.params[k])*100):S.params[k];
@@ -1208,10 +1224,10 @@ async function transact(mutator){
 }
 let pendingRender=false;function flushPendingRender(){if(pendingRender){pendingRender=false;render();}}
 function refreshFromFocus(){if(!sb||!firstSync)return;readRemote().then(r=>{cloudOk=true;if(r&&r.state&&r.time>lastCloudTime)applyRemote(r.state,r.version);else render();lastSyncError='';if(document.getElementById('syncBadge').classList.contains('off'))badge('online','已连接');}).catch(e=>{cloudOk=false;lastSyncError=e.message||String(e);});}
-function applyRemote(d,version){if(!d||!d.params)return;isRemote=true;S=mergeStates(S,d);seedPriceList();reconcileCatalog();saveLocal();lastCloudTime=version?new Date(version).getTime():Date.now();lastCloudVersion=version||lastCloudVersion;isRemote=false;const ae=document.activeElement,editing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modalOpen=!document.getElementById('bizModal').classList.contains('hidden');if(!editing&&!modalOpen)render();else pendingRender=true;badge('online','已同步');}
+function applyRemote(d,version){if(!d||!d.params)return;isRemote=true;S=mergeStates(S,d);seedPriceList();reconcileCatalog();alignPriceParams();saveLocal();lastCloudTime=version?new Date(version).getTime():Date.now();lastCloudVersion=version||lastCloudVersion;isRemote=false;const ae=document.activeElement,editing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modalOpen=!document.getElementById('bizModal').classList.contains('hidden');if(!editing&&!modalOpen)render();else pendingRender=true;badge('online','已同步');}
 async function startSync(){
   sb=true;badge('syncing','连接中…');
-  try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);seedPriceList();reconcileCatalog();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;cloudOk=true;lastSyncError='';badge('online','已连接');render();doSave();}
+  try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);seedPriceList();reconcileCatalog();alignPriceParams();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;cloudOk=true;lastSyncError='';badge('online','已连接');render();doSave();}
   catch(e){console.error('连接失败',e);firstSync=true;cloudOk=false;lastSyncError=e.message||String(e);badge('off','离线模式，等待恢复');}
   setInterval(async()=>{if(saving||saveTimer||isRemote)return;const wasOff=document.getElementById('syncBadge').classList.contains('off');try{const remote=await readRemote();cloudOk=true;if(remote.state&&remote.time>lastCloudTime){lastSyncError='';applyRemote(remote.state,remote.version);}else if(wasOff){lastSyncError='';badge('online','已连接');}}catch(e){cloudOk=false;lastSyncError=e.message||String(e);if(wasOff)badge('off','离线模式，等待恢复');}},30000);
 }
