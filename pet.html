@@ -716,9 +716,11 @@ function paymentValue(p){if(p.method==='次卡'){const c=byId('memberCards',p.ca
 function paymentSigned(p,kind){const v=paymentValue(p);return kind==='refund'?-v:v;}
 /* ===== 今日公共统计：员工洗护量 + 支付方式柱状图 ===== */
 function isWashItem(i){if(!i)return false;if(i.kind==='product')return false;if(i.category==='洗护'||i.category==='美容')return true;if(i.category==='其他服务'||i.category==='寄养')return false;return /洗护|SPA|精洗|药浴|清洗|美容/.test(i.name||'');}
-function washStats(orders){
-  const byStaff={};
-  orders.forEach(o=>(o.items||[]).forEach(i=>{if(!isWashItem(i)||!i.staff)return;byStaff[i.staff]=(byStaff[i.staff]||0)+num(i.qty);}));
+function isWashFlow(f){if(!f||f.sourceOrderId)return false;const svc=flowServiceMatch(f);if(svc)return svc.category==='洗护'||svc.category==='美容';return num(f.wash)>0;}
+function washStatsAll(date){
+  const byStaff={};const add=(s,q)=>{if(s)byStaff[s]=(byStaff[s]||0)+q;};
+  active('orders').forEach(o=>{if(o.kind==='refund'||o.status!=='已完成')return;if(date&&o.date!==date)return;(o.items||[]).forEach(i=>{if(isWashItem(i))add(i.staff,num(i.qty));});});
+  liveFlows().forEach(f=>{if(date&&f.date!==date)return;if(!isWashFlow(f))return;add(f.recorder,1);});
   const rows=Object.entries(byStaff).sort((a,b)=>b[1]-a[1]);
   return {rows,total:rows.reduce((a,x)=>a+x[1],0)};
 }
@@ -731,13 +733,19 @@ function washTimeBuckets(date){
     const b=buckets.find(x=>t.getHours()>=x.from&&t.getHours()<x.to);if(!b)return;
     b.count+= (o.items||[]).reduce((a,i)=>a+(isWashItem(i)?num(i.qty):0),0);
   });
+  liveFlows().forEach(f=>{
+    if(f.date!==date||!isWashFlow(f))return;
+    const t=new Date(f.createdAt||f._ts);if(isNaN(t.getTime()))return;
+    const b=buckets.find(x=>t.getHours()>=x.from&&t.getHours()<x.to);if(!b)return;
+    b.count+=1;
+  });
   return buckets;
 }
 function washBucketsHtml(date){
   const bs=washTimeBuckets(date),max=Math.max(1,...bs.map(b=>b.count)),total=bs.reduce((a,b)=>a+b.count,0);
-  if(!total)return '<div class="note py-4 text-center">完成洗护订单后，按完成时段自动统计</div>';
+  if(!total)return '<div class="note py-4 text-center">完成洗护订单或在每日流水登记洗护后，按时段自动统计</div>';
   const bars=bs.map(b=>`<div style="display:flex;flex-direction:column;align-items:center;min-width:40px"><div class="note" style="font-size:11px;margin-bottom:3px;height:14px">${b.count||''}</div><div style="width:22px;height:${Math.max(4,Math.round(b.count/max*100))}px;background:${b.count?'var(--brand1)':'#eaf3f1'};border-radius:5px 5px 0 0"></div><div class="note" style="font-size:11px;margin-top:4px;white-space:nowrap">${esc(b.label)}</div></div>`).join('');
-  return `<div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding:4px 0">${bars}</div><div class="note mt-1">按订单完成时间统计，共 ${fmt1(total)} 只</div>`;
+  return `<div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding:4px 0">${bars}</div><div class="note mt-1">按订单完成 / 流水记录时间统计，共 ${fmt1(total)} 只</div>`;
 }
 const PAY_COLORS={'微信':'#07c160','支付宝':'#1677ff','现金':'#8c8c8c','银行卡':'#722ed1','美团/团购':'#ffb300','余额':'#13c2c2','次卡':'#fa8c16','其他':'#bfbfbf'};
 function payBarsHtml(date){
@@ -798,7 +806,7 @@ function renderToday(){
   const today=localDate(),aps=active('appointments').filter(a=>(a.start||'').slice(0,10)===today).sort((a,b)=>a.start.localeCompare(b.start));
   const done=aps.filter(a=>a.status==='已完成').length,relevant=aps.filter(a=>a.status!=='已取消').length,care=dueCare(),low=lowStock();
   const todayOrders=active('orders').filter(o=>o.date===today&&o.kind!=='refund'&&o.status==='已完成');
-  const ws=washStats(todayOrders),staffWashRows=ws.rows,totalWash=ws.total;
+  const ws=washStatsAll(today),staffWashRows=ws.rows,totalWash=ws.total;
   const todayFlows=flowsOn(today),ft=flowTotals(todayFlows);
   const flowHtml=todayFlows.length?todayFlows.map(f=>{
     const amt=money(num(f.wash)+num(f.goods)+num(f.board)+num(f.pickup));
@@ -890,11 +898,12 @@ function savePet(id){
 }
 function openCareForm(petId){const pets=active('pets');openBizModal('新增护理 / 疫苗记录',`<form id="bizForm" onsubmit="event.preventDefault();saveCare()"><div class="form-grid"><label class="field wide"><span>宠物 *</span><select class="cell" name="petId" required>${pets.map(p=>`<option value="${p.id}" ${p.id===petId?'selected':''}>${esc(p.name)}（${esc(customerName(p.customerId))}）</option>`).join('')}</select></label><label class="field"><span>类型</span><select class="cell" name="type"><option>疫苗</option><option>驱虫</option><option>洗护</option><option>其他</option></select></label><label class="field"><span>本次日期 *</span><input class="cell" type="date" name="careDate" required value="${localDate()}"></label><label class="field"><span>下次提醒日期</span><input class="cell" type="date" name="nextDate"></label><label class="field wide"><span>记录说明</span><textarea class="cell" name="note" placeholder="疫苗名称、驱虫药或护理情况"></textarea></label></div>${modalFooter('保存记录','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);}
 function saveCare(){if(!fd('petId')||!fd('careDate'))return toast('请选择宠物并填写日期');if(fd('nextDate')&&fd('nextDate')<fd('careDate'))return toast('下次提醒不能早于本次日期');S.careEvents.push(makeRec({petId:fd('petId'),type:fd('type'),careDate:fd('careDate'),nextDate:fd('nextDate'),note:fd('note')}));changed();closeBizModal();render();toast('护理记录已保存');}
-function openCustomer(id){const c=byId('customers',id);if(!c)return;const pets=active('pets').filter(p=>p.customerId===id),orders=active('orders').filter(o=>o.customerId===id).sort((a,b)=>b.date.localeCompare(a.date)),cards=active('memberCards').filter(x=>x.customerId===id),petIds=pets.map(p=>p.id),care=active('careEvents').filter(e=>petIds.includes(e.petId)).sort((a,b)=>(b.careDate||'').localeCompare(a.careDate||''));
+function openCustomer(id){const c=byId('customers',id);if(!c)return;const pets=active('pets').filter(p=>p.customerId===id),orders=active('orders').filter(o=>o.customerId===id).sort((a,b)=>b.date.localeCompare(a.date)),cards=active('memberCards').filter(x=>x.customerId===id),petIds=pets.map(p=>p.id),care=active('careEvents').filter(e=>petIds.includes(e.petId)).sort((a,b)=>(b.careDate||'').localeCompare(a.careDate||'')),flows=liveFlows().filter(f=>{const t=String(f.customer||'').trim();return t===c.name||t.startsWith(c.name+' /')||(c.phone&&f.phone===c.phone);}).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   openBizModal(c.name+' · 客户详情',`<div class="grid grid-cols-3 gap-2 mb-4 text-center"><div class="subtle"><b>¥${fmt(memberBalance(id))}</b><div class="note">会员余额</div></div><div class="subtle"><b>${fmt(memberPoints(id))}</b><div class="note">当前积分</div></div><div class="subtle"><b>${orders.filter(o=>o.kind!=='refund').length}</b><div class="note">消费订单</div></div></div><div class="toolbar"><button class="btn btn-accent sm" onclick="newOrder(null,'${id}')">开单</button><button class="btn sm" onclick="openRecharge('${id}')">余额充值</button><button class="btn sm" onclick="openSellCard('${id}')">售次卡</button><button class="btn sm" onclick="openPetForm('${id}')">加宠物</button><button class="btn sm" onclick="openAppointmentForm(null,'${id}')">预约</button><button class="btn sm" onclick="openCustomerForm('${id}')">编辑资料</button><button class="btn sm danger boss" onclick="delCustomer('${id}')">删除客户</button></div>
   <div class="subtle mb-3"><b>名下宠物</b>${pets.length?pets.map(p=>`<div class="metric-line"><span><button class="link" onclick="openPetForm('${id}','${p.id}')">${esc(p.name)}</button> · ${esc([p.species,p.breed].filter(Boolean).join(' · '))} ${p.weight?'· '+esc(p.weight)+'kg':''}<small class="note block">${esc(p.note||'')}</small></span><button class="btn sm" onclick="openCareForm('${p.id}')">护理记录</button></div>`).join(''):'<div class="note mt-2">尚未添加宠物</div>'}</div>
   <div class="subtle mb-3"><b>卡包</b>${cards.length?cards.map(x=>`<div class="metric-line"><span>${esc(x.name)}<small class="note block">有效期至 ${esc(x.expiresAt||'不限')}</small></span><b>余 ${fmt1(cardRemaining(x.id))} / ${fmt1(x.totalUses)} 次</b></div>`).join(''):'<div class="note mt-2">暂无效次卡</div>'}</div>
-  <div class="grid md:grid-cols-2 gap-3"><div><b>近期护理</b><div class="timeline mt-3">${care.slice(0,8).map(e=>`<div><b>${esc(e.type)} · ${esc(petName(e.petId))}</b><div class="note">${esc(e.careDate)}${e.nextDate?' · 下次 '+esc(e.nextDate):''}<br>${esc(e.note||'')}</div></div>`).join('')||'<div class="note">暂无记录</div>'}</div></div><div><b>近期订单</b>${orders.slice(0,8).map(o=>`<div class="metric-line"><span>${esc(o.orderNo)}<small class="note block">${esc(o.date)}</small></span><b class="${o.kind==='refund'?'negative':''}">${o.kind==='refund'?'-':''}¥${fmt(Math.abs(o.total))}</b></div>`).join('')||'<div class="note mt-2">暂无订单</div>'}</div></div>`,true);}
+  <div class="grid md:grid-cols-2 gap-3"><div><b>近期护理</b><div class="timeline mt-3">${care.slice(0,8).map(e=>`<div><b>${esc(e.type)} · ${esc(petName(e.petId))}</b><div class="note">${esc(e.careDate)}${e.nextDate?' · 下次 '+esc(e.nextDate):''}<br>${esc(e.note||'')}</div></div>`).join('')||'<div class="note">暂无记录</div>'}</div></div><div><b>近期订单</b>${orders.slice(0,8).map(o=>`<div class="metric-line"><span>${esc(o.orderNo)}<small class="note block">${esc(o.date)}</small></span><b class="${o.kind==='refund'?'negative':''}">${o.kind==='refund'?'-':''}¥${fmt(Math.abs(o.total))}</b></div>`).join('')||'<div class="note mt-2">暂无订单</div>'}</div></div>
+  <div class="subtle mt-3"><b>近期流水</b>${flows.slice(0,8).map(f=>{const amt=money(num(f.wash)+num(f.board)+num(f.goods)+num(f.pickup));return `<div class="metric-line"><span>${esc(f.date)} · ${esc(f.service||'')}<small class="note block">${esc(f.customer||'')}${f.recorder?' · '+esc(f.recorder):''}${f.pay?' · '+esc(f.pay):''}</small></span><b>¥${fmt(amt)}</b></div>`;}).join('')||'<div class="note mt-2">暂无流水</div>'}</div>`,true);}
 
 /* ===== 总览 ===== */
 function renderOverview(){
@@ -918,7 +927,7 @@ function renderOverview(){
   active('orders').forEach(o=>(o.items||[]).filter(i=>i.kind!=='product').forEach(i=>hotMap[i.name]=money((hotMap[i.name]||0)+orderLineNet(o,i))));
   const hot=Object.entries(hotMap).sort((a,b)=>b[1]-a[1]).slice(0,5),low=lowStock();
   const ovTodayOrders=active('orders').filter(o=>o.date===today&&o.kind!=='refund'&&o.status==='已完成');
-  const ovWs=washStats(ovTodayOrders),ovWashRows=ovWs.rows,ovTotalWash=ovWs.total,ovPayBars=payBarsHtml(today),ovFt=flowTotals(flowsOn(today));
+  const ovWs=washStatsAll(today),ovWashRows=ovWs.rows,ovTotalWash=ovWs.total,ovPayBars=payBarsHtml(today),ovFt=flowTotals(flowsOn(today));
   document.getElementById('ovBody').innerHTML=`
     <div class="hero ${heroCls} mb-4 anim">
       <div class="flex items-center justify-between flex-wrap gap-3" style="position:relative;z-index:1">
@@ -1148,7 +1157,7 @@ function saveNewFlow(){
   const ensured=ensureFlowCustomer(fd('customer'),fd('phone'),weightVal,fd('species')==='其他'?(fd('speciesCustom')||'').trim():fd('species'),(fd('species')==='其他'||fd('breed')==='其他')?(fd('breedCustom')||'').trim():fd('breed'));
   const customer=ensured.customer,phone=ensured.phone,weight=ensured.weight;
   const discount=num(fd('discount'))||10,res=priceForWeight(service,num(weight));
-  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,species:ensured.species||'',breed:ensured.breed||'',service,wash,board,goods,pickup,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
+  S.flows.push(makeRec({date:fd('date')||localDate(),createdAt:new Date().toISOString(),customer,phone,weight,species:ensured.species||'',breed:ensured.breed||'',service,wash,board,goods,pickup,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
   closeBizModal();changed();render();toast((ensured.createdCust||ensured.createdPet)?'流水已保存，并自动新增'+(ensured.createdCust?'客户':'')+(ensured.createdCust&&ensured.createdPet?'、':'')+(ensured.createdPet?'宠物':'')+'档案':'流水已保存');
 }
 async function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.sourceOrderId)return toast('订单流水请通过整单退款冲正');if(!await confirmDel('确定要删除这条流水记录吗？','删除后不可恢复；如需修改，直接在表格里编辑即可。'))return;f._del=true;f._ts=nowTs();changed();renderFlow();}
