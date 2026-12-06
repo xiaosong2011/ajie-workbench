@@ -6,3 +6,6 @@ node_modules/
 .trae-html-share-packages/
 .uploads/
 配置信息总览.md
+# 含密钥的私有交接文档，禁止提交到公开仓库
+handover/小松工作台-交接-含密钥.html
+handover/*密钥*
