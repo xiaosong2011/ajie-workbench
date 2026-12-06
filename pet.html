@@ -219,7 +219,7 @@
         <div class="font-bold text-base flex items-center gap-2"><svg class="section-pet" aria-hidden="true" viewBox="0 0 120 120"><use href="#pet-cat"/></svg><span>每日流水</span></div>
         <button class="btn btn-accent ml-auto" onclick="addFlow()">＋ 记一笔</button>
       </div>
-      <div class="note mb-3">服务项目、收款方式、填写人为必填；洗护 / 寄养 / 用品收入至少填写一项。在「记一笔」里选好服务项目并输入体重，会自动按价目表带出金额，再叠加折扣，金额仍可手动修改。<span id="flowBossHint"></span></div>
+      <div class="note mb-3">服务项目、收款方式、填写人为必填；洗护 / 寄养 / 用品 / 接送费至少填写一项（接送费选填）。在「记一笔」里选好服务项目并输入体重，会自动按价目表带出金额，再叠加折扣，金额仍可手动修改。<span id="flowBossHint"></span></div>
       <div class="flex gap-2 flex-wrap items-end mb-3">
         <label class="field"><span>开始日期</span><input class="cell" type="date" id="flowFrom" onchange="view.flowFrom=this.value;renderFlow()"></label>
         <label class="field"><span>结束日期</span><input class="cell" type="date" id="flowTo" onchange="view.flowTo=this.value;renderFlow()"></label>
@@ -232,7 +232,7 @@
         <thead><tr>
           <th style="min-width:118px">日期</th><th class="boss" style="min-width:72px">月份</th>
           <th class="l" style="min-width:100px">客户/宠物</th><th style="min-width:96px">电话</th><th style="min-width:72px">体重(kg)</th><th class="l" style="min-width:96px">服务项目 *</th>
-          <th style="min-width:80px">洗护收入</th><th style="min-width:80px">寄养收入</th><th style="min-width:80px">用品收入</th>
+          <th style="min-width:80px">洗护收入</th><th style="min-width:80px">寄养收入</th><th style="min-width:80px">用品收入</th><th style="min-width:74px">接送费</th>
           <th style="min-width:62px">折扣(折)</th>
           <th style="min-width:86px">收款方式 *</th><th class="boss" style="min-width:80px">耗材支出</th>
           <th style="min-width:82px">填写人 *</th><th class="l" style="min-width:90px">备注</th>
@@ -249,7 +249,7 @@
       <div class="note mb-3">洗护、寄养、用品营收自动取自流水；黄底格只补录未在订单中记录的寄养营收和成本，避免重复。</div>
       <div class="tbl-scroll" style="max-height:75vh"><table>
         <thead><tr>
-          <th style="min-width:78px">月份</th><th>洗护营收</th><th>寄养营收</th><th>寄养补录</th><th>用品营收</th><th class="calc">总营收</th>
+          <th style="min-width:78px">月份</th><th>洗护营收</th><th>寄养营收</th><th>寄养补录</th><th>用品营收</th><th>接送营收</th><th class="calc">总营收</th>
           <th>洗护耗材</th><th>寄养耗材</th><th>其他直接成本</th><th class="calc">直接成本</th>
           <th class="calc">毛利</th><th class="calc">毛利率</th><th class="calc">固定成本</th><th class="calc">净利润</th>
           <th class="calc">保本营收</th><th class="calc">保本差额</th><th class="calc">盈亏</th>
@@ -513,21 +513,21 @@ function appointmentConflict(a,list=active('appointments')){
   return hit?`时间冲突：${hit.staff||'该宠物'}在 ${dateTimeText(hit.start)} 已有预约`:'';
 }
 function ledgerRow(m){
-  let wash=0,goods=0,flowBoard=0,flowMaterial=0;
-  liveFlows().forEach(f=>{if(monthOf(f.date)===m){wash=money(wash+num(f.wash));goods=money(goods+num(f.goods));flowBoard=money(flowBoard+num(f.board));flowMaterial=money(flowMaterial+num(f.material));}});
+  let wash=0,goods=0,flowBoard=0,flowPickup=0,flowMaterial=0;
+  liveFlows().forEach(f=>{if(monthOf(f.date)===m){wash=money(wash+num(f.wash));goods=money(goods+num(f.goods));flowBoard=money(flowBoard+num(f.board));flowPickup=money(flowPickup+num(f.pickup));flowMaterial=money(flowMaterial+num(f.material));}});
   let productCost=0;active('orders').forEach(o=>{if(monthOf(o.date)===m)productCost=money(productCost+orderAmounts(o).productCost);});
   const commission=sumBy(active('commissions').filter(c=>monthOf(c.date)===m),c=>c.amount);
-  const L=S.ledger[m]||blankLedger(),board=money(flowBoard+num(L.board)),total=money(wash+board+goods);
+  const L=S.ledger[m]||blankLedger(),board=money(flowBoard+num(L.board)),total=money(wash+board+goods+flowPickup);
   const matWash=num(L.matWash),matBoard=num(L.matBoard),matOther=num(L.matOther),direct=money(flowMaterial+productCost+commission+matWash+matBoard+matOther),gross=money(total-direct);
   const margin=total===0?'':gross/total,ft=fixedTotal(),net=money(gross-ft),be=(margin===''||margin<=0)?'':ft/margin,gap=be===''?'':money(total-be);
   const result=be===''?'':(total>=be?'盈利':'亏损');
-  return{m,wash,board,goods,total,matWash,matBoard,matOther,flowMaterial,productCost,commission,direct,gross,margin,ft,net,be,gap,result,active:total!==0||direct!==0};
+  return{m,wash,board,goods,pickup:flowPickup,total,matWash,matBoard,matOther,flowMaterial,productCost,commission,direct,gross,margin,ft,net,be,gap,result,active:total!==0||direct!==0};
 }
 function weightedMargin(rows){const revenue=sumBy(rows,r=>r.total),gross=sumBy(rows,r=>r.gross);return revenue?gross/revenue:'';}
 function avgMargin(){if(S.manualMargin!==''&&!isNaN(parseFloat(S.manualMargin)))return num(S.manualMargin)/100;return weightedMargin(allMonths().map(ledgerRow).filter(r=>r.total!==0));}
 function breakeven(){const p=S.params,ft=fixedTotal(),am=avgMargin(),beMonth=(am===''||am<=0)?'':ft/am,days=num(p.days)||30;return{ft,am,beMonth,daily:beMonth===''?'':beMonth/days,wash:beMonth===''?'':beMonth*num(p.ratioWash)/(num(p.priceSmall)||1)/days,board:beMonth===''?'':beMonth*num(p.ratioBoard)/(num(p.priceBoard)||1)/days,goods:beMonth===''?'':beMonth*num(p.ratioGoods)/(num(p.priceGoods)||1)/days};}
 function flowsOn(date){return liveFlows().filter(f=>f.date===date).slice().sort((a,b)=>(b._ts||0)-(a._ts||0));}
-function flowTotals(list){const t={wash:0,goods:0,board:0,material:0};list.forEach(f=>{t.wash=money(t.wash+num(f.wash));t.goods=money(t.goods+num(f.goods));t.board=money(t.board+num(f.board));t.material=money(t.material+num(f.material));});t.total=money(t.wash+t.goods+t.board);return t;}
+function flowTotals(list){const t={wash:0,goods:0,board:0,pickup:0,material:0};list.forEach(f=>{t.wash=money(t.wash+num(f.wash));t.goods=money(t.goods+num(f.goods));t.board=money(t.board+num(f.board));t.pickup=money(t.pickup+num(f.pickup));t.material=money(t.material+num(f.material));});t.total=money(t.wash+t.goods+t.board+t.pickup);return t;}
 function revenueOn(date){return flowTotals(flowsOn(date)).total;}
 function prepaidOn(date){return sumBy(active('memberTxns').filter(x=>x.date===date&&['recharge','recharge_reverse','card_sale','card_sale_reverse'].includes(x.type)),x=>x.amount);}
 function lowStock(){return active('products').filter(p=>stockQty(p.id)<=num(p.minStock));}
@@ -609,7 +609,7 @@ function csvText(rows){return '\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'
 function exportCSV(type){
   let rows=[],name=type;
   if(type==='orders'){rows=[['订单号','日期','类型','状态','客户','宠物','项目','数量','单价','成本','员工','订单实收','优惠','支付方式']];active('orders').forEach(o=>(o.items||[]).forEach(i=>rows.push([o.orderNo,o.date,o.kind==='refund'?'退款':'销售',o.status,customerName(o.customerId),petName(o.petId),i.name,i.qty,i.price,i.cost,i.staff,o.total,o.discount,o.payments.map(p=>p.method+':'+p.amount).join('+')])));}
-  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','项目','洗护收入','寄养收入','用品收入','折扣(折)','耗材','收款方式','填写人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.service,f.wash,f.board||0,f.goods,f.discount==null?'':f.discount,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
+  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','项目','洗护收入','寄养收入','用品收入','接送费','折扣(折)','耗材','收款方式','填写人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.service,f.wash,f.board||0,f.goods,f.pickup||0,f.discount==null?'':f.discount,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
   else if(type==='members'){rows=[['日期','客户','业务','收款/确认额','余额变动','积分变动','说明','命令ID']];memberEntries().forEach(e=>rows.push([e.date,customerName(e.customerId),e.label,e.amount,e.balanceDelta,e.points,e.detail,e.source.commandId||'']));}
   else if(type==='inventory'){rows=[['日期','商品','业务','数量变动','变动后库存（按流水顺序）','说明','关联ID']];const moves=active('stockMoves').slice().sort((a,b)=>(a._ts||0)-(b._ts||0)),balances={};moves.forEach(m=>{const p=S.products.find(x=>x.id===m.productId)||{};balances[m.productId]=money((balances[m.productId]||0)+num(m.delta));rows.push([m.date,p.name||'已删除商品',m.type,m.delta,balances[m.productId],m.note,m.refId||'']);});}
   else if(type==='commissions'){rows=[['日期','员工','来源项目','订单号','提成方式','提成金额','关联ID']];const oc=active('commissions').filter(c=>monthOf(c.date)===view.commissionMonth),fc=flowGroomComms(view.commissionMonth);oc.concat(fc).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||((b._ts||0)-(a._ts||0))).forEach(c=>{const o=S.orders.find(x=>x.id===c.orderId)||{};rows.push([c.date,c.staff,c.source,c.orderId?(o.orderNo||c.orderId):'流水',c.base!=null?'差价(起付'+c.base+')':(num(c.rate)*100)+'%',c.amount,c.refId||c.id]);});}
@@ -743,7 +743,7 @@ const PAY_COLORS={'微信':'#07c160','支付宝':'#1677ff','现金':'#8c8c8c','�
 function payBarsHtml(date){
   const byMethod={};
   active('orders').forEach(o=>{if(o.date!==date)return;const sign=o.kind==='refund'?-1:1;(o.payments||[]).forEach(p=>{const m=p.method||'其他';byMethod[m]=(byMethod[m]||0)+sign*paymentValue(p);});});
-  liveFlows().forEach(f=>{if(f.date!==date||f.sourceOrderId)return;const amt=money(num(f.wash)+num(f.goods)+num(f.board));if(!amt)return;const m=f.pay||'其他';byMethod[m]=(byMethod[m]||0)+amt;});
+  liveFlows().forEach(f=>{if(f.date!==date||f.sourceOrderId)return;const amt=money(num(f.wash)+num(f.goods)+num(f.board)+num(f.pickup));if(!amt)return;const m=f.pay||'其他';byMethod[m]=(byMethod[m]||0)+amt;});
   const methods=Object.keys(byMethod).filter(m=>byMethod[m]!==0).sort((a,b)=>byMethod[b]-byMethod[a]);
   if(!methods.length)return '<div class="note py-6 text-center">完成收款订单或记录流水的收款方式后，自动统计各方式金额</div>';
   const max=Math.max(1,...methods.map(m=>Math.abs(byMethod[m])));
@@ -801,8 +801,8 @@ function renderToday(){
   const ws=washStats(todayOrders),staffWashRows=ws.rows,totalWash=ws.total;
   const todayFlows=flowsOn(today),ft=flowTotals(todayFlows);
   const flowHtml=todayFlows.length?todayFlows.map(f=>{
-    const amt=money(num(f.wash)+num(f.goods)+num(f.board));
-    const parts=[num(f.wash)?'洗护 ¥'+fmt(f.wash):'',num(f.goods)?'用品 ¥'+fmt(f.goods):'',num(f.board)?'寄养 ¥'+fmt(f.board):'',num(f.material)?'耗材 ¥'+fmt(f.material):'',f.pay?'收款 '+esc(f.pay):'',f.recorder?'员工 '+esc(f.recorder):''].filter(Boolean).join(' · ');
+    const amt=money(num(f.wash)+num(f.goods)+num(f.board)+num(f.pickup));
+    const parts=[num(f.wash)?'洗护 ¥'+fmt(f.wash):'',num(f.goods)?'用品 ¥'+fmt(f.goods):'',num(f.board)?'寄养 ¥'+fmt(f.board):'',num(f.pickup)?'接送 ¥'+fmt(f.pickup):'',num(f.material)?'耗材 ¥'+fmt(f.material):'',f.pay?'收款 '+esc(f.pay):'',f.recorder?'员工 '+esc(f.recorder):''].filter(Boolean).join(' · ');
     return `<div class="metric-line"><span><b>${esc(f.customer||'散客')}</b>${f.service?' · '+esc(f.service):''}<small class="note block">${parts||'—'}</small></span><b class="money">¥${fmt(amt)}</b></div>`;
   }).join(''):'<div class="note">今天还没有流水记录。点上方「快速记一笔」，或完成订单后会自动生成流水。</div>';
   const apHtml=aps.length?aps.map(a=>`<div class="biz-item"><div class="flex gap-2 items-start"><div class="flex-1"><b>${esc(a.service||'到店服务')}</b><div class="note mt-1">${dateTimeText(a.start)}–${dateTimeText(a.end).slice(-5)} · ${esc(customerName(a.customerId))} / ${esc(petName(a.petId))}</div><div class="note">员工：${esc(a.staff||'未分配')}</div></div><span class="status ${a.status==='已完成'?'ok':a.status==='已取消'?'bad':'warn'}">${esc(a.status)}</span></div>${appointmentActions(a)}</div>`).join(''):emptyBox('今天还没有预约，可从“预约排班”新建');
@@ -810,7 +810,7 @@ function renderToday(){
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">${kpiCard('今日营收',revenueOn(today),'money','var(--brand1)','¥')}${kpiCard('今日预约',aps.length,'int','var(--brand2)','约')}${kpiCard('预约完成率',relevant?done/relevant:'','pct','var(--auto)','✓')}${kpiCard('今日洗护单数',totalWash,'int','var(--brand1)','洗')}${kpiCard('30天内护理提醒',care.length,'int',care.length?'var(--amber)':'var(--good)','♡')}</div>
     <div class="card p-3 mb-4 anim" style="background:linear-gradient(135deg,#e9f7f3,#eaf1ff);border:1px solid var(--line)"><div class="flex items-center gap-2"><span style="font-size:18px">🐾</span><span class="text-sm" style="color:var(--ink-2)">${esc(todayMotivation)}</span></div></div>
     <div class="card p-4 mb-4 anim"><div class="toolbar mb-0"><div class="font-bold flex-1">快速开始</div><button class="btn btn-accent" onclick="newOrder()">开单收银</button><button class="btn" onclick="openAppointmentForm()">新建预约</button><button class="btn" onclick="openCustomerForm()">新增客户</button><button class="btn" onclick="addFlow()">快速记一笔</button></div></div>
-    <div class="card p-4 mb-4 anim"><div class="toolbar mb-2"><div class="font-bold">今日流水明细</div><span class="note flex-1">共 ${todayFlows.length} 笔 · 洗护 ¥${fmt(ft.wash)} · 用品 ¥${fmt(ft.goods)} · 寄养 ¥${fmt(ft.board)} · 耗材 ¥${fmt(ft.material)}</span><button type="button" class="link" onclick="go('flow')">去每日流水 →</button></div>${flowHtml}<div class="metric-line" style="font-weight:700;border-bottom:0;padding-top:10px"><span>今日流水合计</span><b class="money">¥${fmt(ft.total)}</b></div></div>
+    <div class="card p-4 mb-4 anim"><div class="toolbar mb-2"><div class="font-bold">今日流水明细</div><span class="note flex-1">共 ${todayFlows.length} 笔 · 洗护 ¥${fmt(ft.wash)} · 用品 ¥${fmt(ft.goods)} · 寄养 ¥${fmt(ft.board)} · 接送 ¥${fmt(ft.pickup)} · 耗材 ¥${fmt(ft.material)}</span><button type="button" class="link" onclick="go('flow')">去每日流水 →</button></div>${flowHtml}<div class="metric-line" style="font-weight:700;border-bottom:0;padding-top:10px"><span>今日流水合计</span><b class="money">¥${fmt(ft.total)}</b></div></div>
     <div class="grid lg:grid-cols-2 gap-4"><div class="card p-4 anim"><div class="font-bold mb-3">今日预约与待完成服务</div><div class="space-y-3">${apHtml}</div></div>
     <div class="space-y-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日员工洗护量</div>${staffWashRows.length?staffWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计（按洗护/美容类项目 + 操作员工）</div>'}</div><div class="card p-4 anim"><div class="font-bold mb-2">今日洗护时段分布</div>${washBucketsHtml(today)}</div><div class="card p-4 anim"><div class="font-bold mb-2">今日收款 · 支付方式</div>${payBarsHtml(today)}</div><div class="card p-4 anim"><div class="font-bold mb-2">疫苗 / 驱虫 / 洗护提醒</div>${care.length?care.slice(0,8).map(e=>`<div class="metric-line"><span>${esc(petName(e.petId))} · ${esc(e.type)}<small class="note block">客户：${esc(customerName((byId('pets',e.petId)||{}).customerId))}</small></span><b style="color:${e.nextDate<today?'var(--bad)':'var(--ink-2)'}">${esc(e.nextDate)}${e.nextDate<today?'（已逾期）':''}</b></div>`).join(''):'<div class="note">近30天暂无到期护理</div>'}</div>
     <div class="card p-4 anim"><div class="font-bold mb-2">库存预警</div>${low.length?low.map(p=>`<div class="metric-line"><span>${esc(p.name)}</span><b style="color:var(--bad)">余 ${fmt1(stockQty(p.id))} / 下限 ${fmt1(p.minStock)}</b></div>`).join(''):'<div class="note">暂无低库存商品</div>'}</div></div></div>`;
@@ -936,7 +936,7 @@ function renderOverview(){
       <div class="card p-4 anim"><div class="toolbar mb-2"><div class="font-bold">今日员工洗护量</div><span class="note">共 ${fmt1(ovTotalWash)} 只</span></div>${ovWashRows.length?ovWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计（按洗护/美容类项目 + 操作员工）</div>'}</div>
       <div class="card p-4 anim"><div class="font-bold mb-2">今日收款 · 支付方式</div>${ovPayBars}</div>
     </div>
-    <div class="grid lg:grid-cols-3 gap-4 mb-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日经营</div><div class="metric-line"><span>今日营收</span><b>¥${fmt(revenueOn(today))}</b></div><div class="metric-line"><span>洗护 / 用品 / 寄养</span><b>¥${fmt(ovFt.wash)} / ¥${fmt(ovFt.goods)} / ¥${fmt(ovFt.board)}</b></div><div class="metric-line"><span>耗材成本</span><b>¥${fmt(ovFt.material)}</b></div><div class="metric-line"><span>预约完成</span><b>${todayAps.filter(a=>a.status==='已完成').length} / ${todayAps.length}</b></div><div class="metric-line"><span>会员预收（充值＋售卡）</span><b>¥${fmt(prepaidOn(today))}</b></div></div>
+    <div class="grid lg:grid-cols-3 gap-4 mb-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日经营</div><div class="metric-line"><span>今日营收</span><b>¥${fmt(revenueOn(today))}</b></div><div class="metric-line"><span>洗护 / 用品 / 寄养 / 接送</span><b>¥${fmt(ovFt.wash)} / ¥${fmt(ovFt.goods)} / ¥${fmt(ovFt.board)} / ¥${fmt(ovFt.pickup)}</b></div><div class="metric-line"><span>耗材成本</span><b>¥${fmt(ovFt.material)}</b></div><div class="metric-line"><span>预约完成</span><b>${todayAps.filter(a=>a.status==='已完成').length} / ${todayAps.length}</b></div><div class="metric-line"><span>会员预收（充值＋售卡）</span><b>¥${fmt(prepaidOn(today))}</b></div></div>
     <div class="card p-4 anim"><div class="font-bold mb-2">热销服务</div>${hot.length?hot.map(([name,value])=>`<div class="metric-line"><span>${esc(name)}</span><b>¥${fmt(value)}</b></div>`).join(''):'<div class="note">完成服务订单后自动统计</div>'}</div>
     <div class="card p-4 anim"><div class="font-bold mb-2">库存与会员</div><div class="metric-line"><span>客户 / 宠物档案</span><b>${active('customers').length} / ${active('pets').length}</b></div><div class="metric-line"><span>会员储值余额</span><b>¥${fmt(sumBy(active('customers'),c=>memberBalance(c.id)))}</b></div><div class="metric-line"><span>低库存商品</span><b style="color:${low.length?'var(--bad)':'var(--good)'}">${low.length}</b></div></div></div>
     ${act.length?`<div class="grid lg:grid-cols-2 gap-4">
@@ -957,8 +957,8 @@ function renderOverview(){
 /* ===== 每日流水 ===== */
 function flowPetOptions(){const dl=document.getElementById('petNamesList');if(dl)dl.innerHTML=active('pets').map(p=>{const o=byId('customers',p.customerId);return `<option value="${esc((o&&o.name?o.name+' / ':'')+p.name)}" label="${esc((o?o.name+' · ':'')+(p.breed||p.species||'宠物'))}"></option>`;}).join('');}
 function flowRow(f){
-  const total=num(f.wash)+num(f.board)+num(f.goods),meta=flowPetMeta(f);
-  if(f.sourceOrderId)return `<tr><td>${esc(f.date)}</td><td class="boss auto">${monthOf(f.date)||'—'}</td><td class="l">${esc(f.customer)}${meta?`<small class="note block">${esc(meta)}</small>`:''}</td><td>${esc(f.phone||'—')}</td><td>${f.weight?esc(f.weight):'—'}</td><td class="l">${esc(f.service)}</td><td class="auto">${fmt(f.wash)}</td><td class="auto">${fmt(f.board)}</td><td class="auto">${fmt(f.goods)}</td><td>${fmt(num(f.discount)||10)}</td><td>${esc(f.pay)}</td><td class="boss auto">${fmt(f.material)}</td><td>${esc(f.recorder)}</td><td class="l note">订单流水 · ${esc(f.note||'')}</td><td class="boss auto">${fmt(total)}</td><td><span class="status">锁定</span></td></tr>`;
+  const total=num(f.wash)+num(f.board)+num(f.goods)+num(f.pickup),meta=flowPetMeta(f);
+  if(f.sourceOrderId)return `<tr><td>${esc(f.date)}</td><td class="boss auto">${monthOf(f.date)||'—'}</td><td class="l">${esc(f.customer)}${meta?`<small class="note block">${esc(meta)}</small>`:''}</td><td>${esc(f.phone||'—')}</td><td>${f.weight?esc(f.weight):'—'}</td><td class="l">${esc(f.service)}</td><td class="auto">${fmt(f.wash)}</td><td class="auto">${fmt(f.board)}</td><td class="auto">${fmt(f.goods)}</td><td class="auto">${num(f.pickup)?fmt(num(f.pickup)):'—'}</td><td>${fmt(num(f.discount)||10)}</td><td>${esc(f.pay)}</td><td class="boss auto">${fmt(f.material)}</td><td>${esc(f.recorder)}</td><td class="l note">订单流水 · ${esc(f.note||'')}</td><td class="boss auto">${fmt(total)}</td><td><span class="status">锁定</span></td></tr>`;
   return `<tr>
     <td><input class="cell" type="date" value="${esc(f.date)}" oninput="uf('${f.id}','date',this.value,this)"></td>
     <td class="boss auto">${monthOf(f.date)||'—'}</td>
@@ -969,6 +969,7 @@ function flowRow(f){
     <td class="edit"><input class="cell num" data-amt="wash" type="number" placeholder="¥ 如55" value="${esc(f.wash)}" oninput="uf('${f.id}','wash',this.value,this)"></td>
     <td class="edit"><input class="cell num" data-amt="board" type="number" placeholder="¥ 如80" value="${esc(f.board)}" oninput="uf('${f.id}','board',this.value,this)"></td>
     <td class="edit"><input class="cell num" data-amt="goods" type="number" placeholder="¥ 如30" value="${esc(f.goods)}" oninput="uf('${f.id}','goods',this.value,this)"></td>
+    <td class="edit"><input class="cell num" data-amt="pickup" type="number" placeholder="¥ 选填" value="${esc(f.pickup)}" oninput="uf('${f.id}','pickup',this.value,this)"></td>
     <td class="edit"><input class="cell num" type="number" min="0" max="10" step="0.1" title="折扣（折）" value="${esc(f.discount==null?10:f.discount)}" oninput="ufDiscount('${f.id}',this.value,this)"></td>
     <td><select class="cell" style="${f.pay?'':'border-color:#ef5b5b'}" onchange="uf('${f.id}','pay',this.value,this)">${opts(PAY_METHODS,f.pay,'选收款')}</select></td>
     <td class="boss edit"><input class="cell num" type="number" placeholder="¥ 如5" value="${esc(f.material)}" oninput="uf('${f.id}','material',this.value,this)"></td>
@@ -997,8 +998,8 @@ function renderFlow(){
   flowPetOptions();
   const q=(view.flowQuery||'').trim().toLowerCase(),from=view.flowFrom||'',to=view.flowTo||'';
   const list=liveFlows().filter(f=>(!from||f.date>=from)&&(!to||f.date<=to)&&(!q||[f.customer,f.phone,f.service,f.recorder,f.note,f.pay].some(v=>String(v||'').toLowerCase().includes(q)))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b._ts||0)-(a._ts||0));
-  document.getElementById('flowBody').innerHTML=list.map(flowRow).join('')||`<tr><td colspan="16" class="note" style="padding:24px"><svg class="empty-paw" aria-hidden="true" viewBox="0 0 64 64"><use href="#pet-paw"/></svg>${(from||to||q)?'没有符合条件的流水记录，试试调整筛选条件':'还没有记录，点右上角「＋ 记一笔」开始'}</td></tr>`;
-  const sum=document.getElementById('flowSummary');if(sum){const t=list.reduce((a,f)=>a+num(f.wash)+num(f.board)+num(f.goods),0);sum.textContent=`共 ${list.length} 条 · 合计 ¥${fmt(t)}`;}
+  document.getElementById('flowBody').innerHTML=list.map(flowRow).join('')||`<tr><td colspan="17" class="note" style="padding:24px"><svg class="empty-paw" aria-hidden="true" viewBox="0 0 64 64"><use href="#pet-paw"/></svg>${(from||to||q)?'没有符合条件的流水记录，试试调整筛选条件':'还没有记录，点右上角「＋ 记一笔」开始'}</td></tr>`;
+  const sum=document.getElementById('flowSummary');if(sum){const t=list.reduce((a,f)=>a+num(f.wash)+num(f.board)+num(f.goods)+num(f.pickup),0);sum.textContent=`共 ${list.length} 条 · 合计 ¥${fmt(t)}`;}
   document.querySelectorAll('#sec-flow .boss').forEach(e=>e.style.display=boss?'':'none');
 }
 function clearFlowFilter(){view.flowQuery='';view.flowFrom='';view.flowTo='';['flowFrom','flowTo','flowQuery'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});renderFlow();}
@@ -1007,9 +1008,9 @@ function uf(id,k,v,el){
   if(f.sourceOrderId)return toast('订单流水已锁定，请通过退款冲正');
   const REQ={service:'服务项目',pay:'收款方式',recorder:'填写人'};
   if(REQ[k]&&!String(v||'').trim()){toast(REQ[k]+'为必填项，不能清空');if(el)el.value=f[k]||'';return;}
-  if(k==='wash'||k==='board'||k==='goods'){
-    const others=['wash','board','goods'].filter(x=>x!==k).reduce((a,x)=>a+num(f[x]),0);
-    if(num(v)<=0&&others<=0){toast('洗护 / 寄养 / 用品收入至少保留一项');if(el)el.value=f[k]===undefined?'':f[k];return;}
+  if(k==='wash'||k==='board'||k==='goods'||k==='pickup'){
+    const others=['wash','board','goods','pickup'].filter(x=>x!==k).reduce((a,x)=>a+num(f[x]),0);
+    if(num(v)<=0&&others<=0){toast('洗护 / 寄养 / 用品 / 接送费至少保留一项');if(el)el.value=f[k]===undefined?'':f[k];return;}
   }
   f[k]=v;f._ts=nowTs();changed();
   if(k==='weight'||k==='service')autoPriceInline(f,el);
@@ -1017,7 +1018,7 @@ function uf(id,k,v,el){
   const tr=el?el.closest('tr'):null;if(!tr)return;
   const autos=tr.querySelectorAll('.boss.auto');
   if(k==='date'&&autos[0])autos[0].textContent=monthOf(f.date)||'—';
-  if((k==='wash'||k==='board'||k==='goods')&&autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
+  if((k==='wash'||k==='board'||k==='goods'||k==='pickup')&&autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods)+num(f.pickup));
 }
 function autoPriceInline(f,el){
   if(num(f.wash)+num(f.board)+num(f.goods)>0)return;
@@ -1029,7 +1030,7 @@ function autoPriceInline(f,el){
   const inp=tr.querySelector(`[data-amt="${target}"]`);if(inp)inp.value=final;
   const oi=tr.querySelector(`[data-amt="${other}"]`);if(oi)oi.value='';
   const di=tr.querySelector('input[title="折扣（折）"]');if(di)di.value=d;
-  const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
+  const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods)+num(f.pickup));
 }
 function flowWeightCheck(id,el){
   const f=S.flows.find(x=>x.id===id);if(!f||f.sourceOrderId)return;
@@ -1046,7 +1047,7 @@ function ufDiscount(id,v,el){
   if(el&&num(v)!==dd)el.value=dd;
   const tr=el?el.closest('tr'):null;if(!tr)return;
   if(f.priceField){const inp=tr.querySelector(`[data-amt="${f.priceField}"]`);if(inp)inp.value=f[f.priceField];}
-  const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
+  const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods)+num(f.pickup));
 }
 function addFlow(){
   openBizModal('记一笔流水',`<form id="bizForm" onsubmit="event.preventDefault();saveNewFlow()"><div class="form-grid">
@@ -1060,11 +1061,12 @@ function addFlow(){
     <label class="field"><span>洗护收入</span><input class="cell num" type="number" min="0" step="0.01" name="wash" placeholder="¥ 0"></label>
     <label class="field"><span>寄养收入</span><input class="cell num" type="number" min="0" step="0.01" name="board" placeholder="¥ 0"></label>
     <label class="field"><span>用品收入</span><input class="cell num" type="number" min="0" step="0.01" name="goods" placeholder="¥ 0"></label>
+    <label class="field"><span>接送费（选填）</span><input class="cell num" type="number" min="0" step="0.01" name="pickup" placeholder="¥ 选填"></label>
     <label class="field"><span>收款方式 *</span><select class="cell" name="pay" required>${opts(PAY_METHODS,'','请选择')}</select></label>
     <label class="field"><span>耗材支出</span><input class="cell num" type="number" min="0" step="0.01" name="material" placeholder="¥ 选填"></label>
     <label class="field"><span>填写人 *</span><select class="cell" name="recorder" required>${opts(S.staffList||DEFAULT_STAFF,'','请选择')}</select></label>
     <label class="field wide"><span>备注</span><input class="cell" name="note" placeholder="选填"></label>
-  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品收入至少填写一项。按体重分档计价的项目需填写体重；自动取价后仍可手动修改金额。客户 / 宠物在档案里不存在时，保存后会自动新增客户与宠物档案（含电话、体重）。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
+  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品 / 接送费至少填写一项（接送费选填）。按体重分档计价的项目需填写体重；自动取价后仍可手动修改金额。客户 / 宠物在档案里不存在时，保存后会自动新增客户与宠物档案（含电话、体重）。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
 }
 function ensureFlowCustomer(text,phone,weight){
   const raw=String(text||'').trim();let phoneVal=String(phone||'').trim(),weightVal=weight,createdCust=false,createdPet=false;
@@ -1093,17 +1095,17 @@ function ensureFlowCustomer(text,phone,weight){
 }
 function saveNewFlow(){
   const service=fd('service'),pay=fd('pay'),recorder=fd('recorder');
-  const wash=num(fd('wash')),board=num(fd('board')),goods=num(fd('goods'));
+  const wash=num(fd('wash')),board=num(fd('board')),goods=num(fd('goods')),pickup=num(fd('pickup'));
   if(!service)return toast('请填写服务项目');
   if(!pay)return toast('请选择收款方式');
   if(!recorder)return toast('请选择填写人');
   const weightVal=fd('weight');
   if(serviceIsBanded(service)&&num(weightVal)<=0){const wEl=document.querySelector('#bizForm [name="weight"]');if(wEl){wEl.style.borderColor='#ef5b5b';wEl.focus();}return toast('该项目按体重分档计价，请先填写体重');}
-  if(wash+board+goods<=0)return toast('洗护 / 寄养 / 用品收入至少填写一项');
+  if(wash+board+goods+pickup<=0)return toast('洗护 / 寄养 / 用品 / 接送费至少填写一项');
   const ensured=ensureFlowCustomer(fd('customer'),fd('phone'),weightVal);
   const customer=ensured.customer,phone=ensured.phone,weight=ensured.weight;
   const discount=num(fd('discount'))||10,res=priceForWeight(service,num(weight));
-  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,service,wash,board,goods,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
+  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,service,wash,board,goods,pickup,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
   closeBizModal();changed();render();toast((ensured.createdCust||ensured.createdPet)?'流水已保存，并自动新增'+(ensured.createdCust?'客户':'')+(ensured.createdCust&&ensured.createdPet?'、':'')+(ensured.createdPet?'宠物':'')+'档案':'流水已保存');
 }
 async function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.sourceOrderId)return toast('订单流水请通过整单退款冲正');if(!await confirmDel('确定要删除这条流水记录吗？','删除后不可恢复；如需修改，直接在表格里编辑即可。'))return;f._del=true;f._ts=nowTs();changed();renderFlow();}
@@ -1115,7 +1117,7 @@ function ledgerRowHtml(m){
   const res=r.result===''?'—':`<span class="pill ${r.result==='盈利'?'g':'b'}">${r.result}</span>`;
   const inp=k=>`<input class="cell num" id="lg-${m}-${k}" type="number" placeholder="0" value="${esc(L[k])}" oninput="ul('${m}','${k}',this.value)">`;
   return `<tr><td class="auto">${m}</td><td class="auto">${fmt(r.wash)}</td>
-    <td class="calc auto">${fmt(r.board)}</td><td class="edit">${inp('board')}</td><td class="auto">${fmt(r.goods)}</td><td class="calc auto">${fmt(r.total)}</td>
+    <td class="calc auto">${fmt(r.board)}</td><td class="edit">${inp('board')}</td><td class="auto">${fmt(r.goods)}</td><td class="auto">${fmt(r.pickup)}</td><td class="calc auto">${fmt(r.total)}</td>
     <td class="edit">${inp('matWash')}</td><td class="edit">${inp('matBoard')}</td><td class="edit">${inp('matOther')}</td>
     <td class="calc auto">${fmt(r.direct)}</td><td class="calc auto">${fmt(r.gross)}</td><td class="calc auto">${pct(r.margin)}</td>
     <td class="calc auto">${fmt(r.ft)}</td><td class="calc auto" style="color:${r.net<0?'var(--bad)':'var(--good)'}">${fmt(r.net)}</td>
@@ -1126,7 +1128,7 @@ function renderLedger(keepFocus){
   const months=allMonths();let html=months.map(ledgerRowHtml).join('');
   const rows=months.map(ledgerRow),sum=k=>rows.reduce((a,r)=>a+(num(r[k])||0),0);
   const avgM=weightedMargin(rows.filter(r=>r.total!==0));
-  html+=`<tr class="totrow"><td>合计/平均</td><td>${fmt(sum('wash'))}</td><td>${fmt(sum('board'))}</td><td>${fmt(months.reduce((a,m)=>a+num(S.ledger[m]&&S.ledger[m].board),0))}</td><td>${fmt(sum('goods'))}</td>
+  html+=`<tr class="totrow"><td>合计/平均</td><td>${fmt(sum('wash'))}</td><td>${fmt(sum('board'))}</td><td>${fmt(months.reduce((a,m)=>a+num(S.ledger[m]&&S.ledger[m].board),0))}</td><td>${fmt(sum('goods'))}</td><td>${fmt(sum('pickup'))}</td>
     <td class="auto">${fmt(sum('total'))}</td><td>${fmt(sum('matWash'))}</td><td>${fmt(sum('matBoard'))}</td><td>${fmt(sum('matOther'))}</td>
     <td class="auto">${fmt(sum('direct'))}</td><td class="auto">${fmt(sum('gross'))}</td><td class="auto">${pct(avgM)}</td>
     <td class="auto">${fmt(sum('ft'))}</td><td class="auto" style="color:${sum('net')<0?'var(--bad)':'var(--good)'}">${fmt(sum('net'))}</td><td colspan="3"></td></tr>`;
