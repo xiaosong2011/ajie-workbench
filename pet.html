@@ -426,11 +426,13 @@ function priceTableAvg(){
 }
 function alignPriceParams(){
   if(!S.params)return false;
-  if(num(S.params.priceAligned)>=3)return false;
+  S._fieldTs=S._fieldTs||{};
+  if(num(S._fieldTs.priceParamsV3)>=3)return false;
   const a=priceTableAvg();if(!a.priceSmall||!a.priceLarge||!a.priceBoard)return false;
-  const ts=nowTs();S.params.priceSmall=a.priceSmall;S.params.priceLarge=a.priceLarge;S.params.priceBoard=a.priceBoard;S.params.priceAligned=3;
-  S._fieldTs=S._fieldTs||{};S._fieldTs.params=S._fieldTs.params||{};
-  ['priceSmall','priceLarge','priceBoard','priceAligned'].forEach(k=>S._fieldTs.params[k]=ts);
+  const ts=nowTs();S.params.priceSmall=a.priceSmall;S.params.priceLarge=a.priceLarge;S.params.priceBoard=a.priceBoard;
+  S._fieldTs.params=S._fieldTs.params||{};
+  ['priceSmall','priceLarge','priceBoard'].forEach(k=>S._fieldTs.params[k]=ts);
+  S._fieldTs.priceParamsV3=ts;
   changed();return true;
 }
 /* ===== 按体重自动取价（服务项目来自价目表） ===== */
@@ -1194,7 +1196,7 @@ function mergeStates(local,cloud){
   ['manualMargin','staffList'].forEach(k=>{const lt=num(l._fieldTs[k]),ct=num(c._fieldTs[k]);out[k]=lt>ct?clone(l[k]):clone(c[k]);out._fieldTs[k]=Math.max(lt,ct);});
   const salaryNames=new Set([...Object.keys(l.staffSalaries||{}),...Object.keys(c.staffSalaries||{})]);salaryNames.forEach(n=>{const lt=num(l._fieldTs.staffSalaries&&l._fieldTs.staffSalaries[n]),ct=num(c._fieldTs.staffSalaries&&c._fieldTs.staffSalaries[n]);out.staffSalaries[n]=lt>ct?(l.staffSalaries||{})[n]:(c.staffSalaries||{})[n];out._fieldTs.staffSalaries[n]=Math.max(lt,ct);});
   const roleNames=new Set([...Object.keys(l.staffRoles||{}),...Object.keys(c.staffRoles||{})]);roleNames.forEach(n=>{const lt=num(l._fieldTs.staffRoles&&l._fieldTs.staffRoles[n]),ct=num(c._fieldTs.staffRoles&&c._fieldTs.staffRoles[n]);out.staffRoles[n]=lt>ct?(l.staffRoles||{})[n]:(c.staffRoles||{})[n];out._fieldTs.staffRoles[n]=Math.max(lt,ct);});
-  out._fieldTs.priceListV2=Math.max(num(l._fieldTs.priceListV2)||0,num(c._fieldTs.priceListV2)||0)||undefined;return out;
+  out._fieldTs.priceListV2=Math.max(num(l._fieldTs.priceListV2)||0,num(c._fieldTs.priceListV2)||0)||undefined;out._fieldTs.priceParamsV3=Math.max(num(l._fieldTs.priceParamsV3)||0,num(c._fieldTs.priceParamsV3)||0)||undefined;return out;
 }
 async function sbFetch(path,opts){
   opts=opts||{};const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
