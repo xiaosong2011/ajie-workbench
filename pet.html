@@ -609,7 +609,7 @@ function csvText(rows){return '\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'
 function exportCSV(type){
   let rows=[],name=type;
   if(type==='orders'){rows=[['订单号','日期','类型','状态','客户','宠物','项目','数量','单价','成本','员工','订单实收','优惠','支付方式']];active('orders').forEach(o=>(o.items||[]).forEach(i=>rows.push([o.orderNo,o.date,o.kind==='refund'?'退款':'销售',o.status,customerName(o.customerId),petName(o.petId),i.name,i.qty,i.price,i.cost,i.staff,o.total,o.discount,o.payments.map(p=>p.method+':'+p.amount).join('+')])));}
-  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','项目','洗护收入','寄养收入','用品收入','接送费','折扣(折)','耗材','收款方式','填写人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.service,f.wash,f.board||0,f.goods,f.pickup||0,f.discount==null?'':f.discount,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
+  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','类型','品种','项目','洗护收入','寄养收入','用品收入','接送费','折扣(折)','耗材','收款方式','填写人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.species||'',f.breed||'',f.service,f.wash,f.board||0,f.goods,f.pickup||0,f.discount==null?'':f.discount,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
   else if(type==='members'){rows=[['日期','客户','业务','收款/确认额','余额变动','积分变动','说明','命令ID']];memberEntries().forEach(e=>rows.push([e.date,customerName(e.customerId),e.label,e.amount,e.balanceDelta,e.points,e.detail,e.source.commandId||'']));}
   else if(type==='inventory'){rows=[['日期','商品','业务','数量变动','变动后库存（按流水顺序）','说明','关联ID']];const moves=active('stockMoves').slice().sort((a,b)=>(a._ts||0)-(b._ts||0)),balances={};moves.forEach(m=>{const p=S.products.find(x=>x.id===m.productId)||{};balances[m.productId]=money((balances[m.productId]||0)+num(m.delta));rows.push([m.date,p.name||'已删除商品',m.type,m.delta,balances[m.productId],m.note,m.refId||'']);});}
   else if(type==='commissions'){rows=[['日期','员工','来源项目','订单号','提成方式','提成金额','关联ID']];const oc=active('commissions').filter(c=>monthOf(c.date)===view.commissionMonth),fc=flowGroomComms(view.commissionMonth);oc.concat(fc).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||((b._ts||0)-(a._ts||0))).forEach(c=>{const o=S.orders.find(x=>x.id===c.orderId)||{};rows.push([c.date,c.staff,c.source,c.orderId?(o.orderNo||c.orderId):'流水',c.base!=null?'差价(起付'+c.base+')':(num(c.rate)*100)+'%',c.amount,c.refId||c.id]);});}
@@ -869,7 +869,7 @@ function petSpeciesChange(){
   if(bcw)bcw.style.display=sp==='其他'?'':'none';
   if(bsel&&sp!=='其他'){bsel.innerHTML=opts(PET_BREEDS[sp]||[],'','请选择品种');if(bcw)bcw.style.display=bsel.value==='其他'?'':'none';}
 }
-function petBreedChange(){const b=document.getElementById('petBreed'),w=document.getElementById('petBreedCustomWrap');if(w)w.style.display=b&&b.value==='其他'?'':'none';}
+function petBreedChange(){const sp=document.getElementById('petSpecies'),b=document.getElementById('petBreed'),w=document.getElementById('petBreedCustomWrap');if(!w)return;w.style.display=(sp&&sp.value==='其他')||(b&&b.value==='其他')?'':'none';}
 function petLabel(p){if(!p)return '';const m=[p.species,p.breed].filter(Boolean).join('·');return m?p.name+'（'+m+'）':p.name;}
 function findPetByText(text){
   const parts=String(text||'').split(/\s*[\/／]\s*/).filter(Boolean);if(!parts.length)return null;
@@ -878,7 +878,7 @@ function findPetByText(text){
   return cands[0]||null;
 }
 function flowPetInfo(f){return findPetByText(f.customer);}
-function flowPetMeta(f){const p=flowPetInfo(f);return p?[p.species,p.breed].filter(Boolean).join(' · '):'';}
+function flowPetMeta(f){const p=flowPetInfo(f),s=f.species||(p&&p.species)||'',b=f.breed||(p&&p.breed)||'';return [s,b].filter(Boolean).join(' · ');}
 function savePet(id){
   if(!fd('name'))return toast('请填写宠物名字');
   const spSel=fd('species'),sp=spSel==='其他'?(fd('speciesCustom')||'').trim():spSel;
@@ -1017,6 +1017,13 @@ function flowFormPetChange(value){
   if(custEl)custEl.value=(owner.name?owner.name+' / ':'')+pet.name;
   if(phoneEl&&owner.phone)phoneEl.value=owner.phone;
   if(weightEl&&pet.weight){weightEl.value=pet.weight;calcFlowPrice();}
+  const spSel=form.querySelector('[name="species"]'),spCustom=form.querySelector('[name="speciesCustom"]');
+  if(spSel){const known=PET_SPECIES.includes(pet.species);spSel.value=known?pet.species:(pet.species?'其他':'');if(spCustom)spCustom.value=known?'':(pet.species||'');petSpeciesChange();
+    const bSel=form.querySelector('[name="breed"]'),bCustom=form.querySelector('[name="breedCustom"]'),breeds=PET_BREEDS[spSel.value]||[],bk=breeds.includes(pet.breed),useCustom=spSel.value==='其他'||(!bk&&!!pet.breed);
+    if(bSel)bSel.value=useCustom?'':(bk?pet.breed:'');
+    if(bCustom)bCustom.value=useCustom?(pet.breed||''):'';
+    petBreedChange();
+  }
   if(hint){const meta=[pet.species,pet.breed].filter(Boolean).join(' · ');hint.textContent='已带出：'+(owner.name||'未登记客户')+(owner.phone?' · '+owner.phone:'')+(pet.weight?' · '+pet.weight+'kg':'')+(meta?' · '+meta:'')+(pet.note?' · 备注：'+pet.note:'');}
 }
 function renderFlow(){
@@ -1080,6 +1087,10 @@ function addFlow(){
     <label class="field"><span>客户 / 宠物</span><input class="cell" list="petNamesList" name="customer" placeholder="如「张女士 / 豆豆」，找不到会自动建档" onchange="flowFormPetChange(this.value)"></label>
     <label class="field"><span>电话</span><input class="cell" name="phone" placeholder="选填"></label>
     <label class="field"><span>体重(kg)</span><input class="cell num" type="number" step="0.1" name="weight" placeholder="分档项目必填" oninput="calcFlowPrice()"></label>
+    <label class="field"><span>宠物类型</span><select class="cell" name="species" id="petSpecies" onchange="petSpeciesChange()">${opts(PET_SPECIES,'','请选择')}</select></label>
+    <label class="field"><span>品种</span><select class="cell" name="breed" id="petBreed" onchange="petBreedChange()"><option value="">请选择品种</option></select></label>
+    <label class="field" id="petSpeciesCustomWrap" style="display:none"><span>自定义类型</span><input class="cell" name="speciesCustom" placeholder="如：兔子"></label>
+    <label class="field" id="petBreedCustomWrap" style="display:none"><span>自定义品种</span><input class="cell" name="breedCustom" placeholder="如：垂耳兔"></label>
     <div class="field wide note" id="flowPetHint">选择宠物后自动带出电话、体重、类型和品种</div>
     <label class="field wide"><span>服务项目 *</span><select class="cell" name="service" required onchange="calcFlowPrice()">${opts(flowServiceTemplates(),'','请选择项目')}</select></label>
     <label class="field"><span>折扣（折）</span><input class="cell num" type="number" min="0" max="10" step="0.1" name="discount" value="10" oninput="calcFlowPrice()"></label>
@@ -1092,20 +1103,20 @@ function addFlow(){
     <label class="field"><span>耗材支出</span><input class="cell num" type="number" min="0" step="0.01" name="material" placeholder="¥ 选填"></label>
     <label class="field"><span>填写人 *</span><select class="cell" name="recorder" required>${opts(S.staffList||DEFAULT_STAFF,'','请选择')}</select></label>
     <label class="field wide"><span>备注</span><input class="cell" name="note" placeholder="选填"></label>
-  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品 / 接送费至少填写一项（接送费选填）。按体重分档计价的项目需填写体重；自动取价后仍可手动修改金额。客户 / 宠物在档案里不存在时，保存后会自动新增客户与宠物档案（含电话、体重）。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
+  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品 / 接送费至少填写一项（接送费选填）。选择已有宠物会自动带出电话、体重、类型和品种，也可手动修改。按体重分档计价的项目需填写体重；自动取价后仍可手动修改金额。客户 / 宠物在档案里不存在时，保存后会自动新增档案（含电话、体重、类型、品种）。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
 }
-function ensureFlowCustomer(text,phone,weight){
-  const raw=String(text||'').trim();let phoneVal=String(phone||'').trim(),weightVal=weight,createdCust=false,createdPet=false;
-  if(!raw)return {customer:raw,phone:phoneVal,weight:weightVal,createdCust,createdPet};
+function ensureFlowCustomer(text,phone,weight,species,breed){
+  const raw=String(text||'').trim();let phoneVal=String(phone||'').trim(),weightVal=weight,speciesVal=String(species||'').trim(),breedVal=String(breed||'').trim(),createdCust=false,createdPet=false;
+  if(!raw)return {customer:raw,phone:phoneVal,weight:weightVal,species:speciesVal,breed:breedVal,createdCust,createdPet};
   const parts=raw.split(/\s*[\/／]\s*/).filter(Boolean);
   let custName=parts.length>1?parts[0]:'',petName=parts.length>1?parts.slice(1).join(' / '):parts[0];
   if(!custName){
     const pet=active('pets').find(p=>(p.name||'').trim()===petName);
-    if(pet){const owner=byId('customers',pet.customerId)||{};if(!phoneVal&&owner.phone)phoneVal=owner.phone;if(!weightVal&&pet.weight)weightVal=pet.weight;return {customer:(owner.name?owner.name+' / ':'')+pet.name,phone:phoneVal,weight:weightVal||'',createdCust,createdPet};}
+    if(pet){const owner=byId('customers',pet.customerId)||{};if(!phoneVal&&owner.phone)phoneVal=owner.phone;if(!weightVal&&pet.weight)weightVal=pet.weight;if(!speciesVal)speciesVal=pet.species||'';if(!breedVal)breedVal=pet.breed||'';return {customer:(owner.name?owner.name+' / ':'')+pet.name,phone:phoneVal,weight:weightVal||'',species:speciesVal,breed:breedVal,createdCust,createdPet};}
     const cust=active('customers').find(c=>(c.name||'').trim()===petName);
-    if(cust){if(!phoneVal&&cust.phone)phoneVal=cust.phone;return {customer:cust.name,phone:phoneVal,weight:weightVal,createdCust,createdPet};}
+    if(cust){if(!phoneVal&&cust.phone)phoneVal=cust.phone;return {customer:cust.name,phone:phoneVal,weight:weightVal,species:speciesVal,breed:breedVal,createdCust,createdPet};}
     S.customers.push(makeRec({name:petName,phone:phoneVal,note:'由每日流水自动创建'}));createdCust=true;
-    return {customer:petName,phone:phoneVal,weight:weightVal,createdCust,createdPet};
+    return {customer:petName,phone:phoneVal,weight:weightVal,species:speciesVal,breed:breedVal,createdCust,createdPet};
   }
   let cust=active('customers').find(c=>(c.name||'').trim()===custName);
   if(!cust){cust=makeRec({name:custName,phone:phoneVal,note:'由每日流水自动创建'});S.customers.push(cust);createdCust=true;}
@@ -1113,11 +1124,17 @@ function ensureFlowCustomer(text,phone,weight){
   if(!phoneVal&&cust.phone)phoneVal=cust.phone;
   if(petName){
     let pet=active('pets').find(p=>p.customerId===cust.id&&(p.name||'').trim()===petName);
-    if(!pet){pet=makeRec({customerId:cust.id,name:petName,species:'',breed:'',birth:'',weight:weightVal||'',note:'由每日流水自动创建'});S.pets.push(pet);createdPet=true;}
-    else if(!weightVal&&pet.weight)weightVal=pet.weight;
-    else if(weightVal&&!pet.weight){pet.weight=weightVal;pet._ts=nowTs();}
+    if(!pet){pet=makeRec({customerId:cust.id,name:petName,species:speciesVal,breed:breedVal,birth:'',weight:weightVal||'',note:'由每日流水自动创建'});S.pets.push(pet);createdPet=true;}
+    else{
+      if(!speciesVal&&pet.species)speciesVal=pet.species;
+      if(!breedVal&&pet.breed)breedVal=pet.breed;
+      if(speciesVal&&!pet.species){pet.species=speciesVal;pet._ts=nowTs();}
+      if(breedVal&&!pet.breed){pet.breed=breedVal;pet._ts=nowTs();}
+      if(!weightVal&&pet.weight)weightVal=pet.weight;
+      else if(weightVal&&!pet.weight){pet.weight=weightVal;pet._ts=nowTs();}
+    }
   }
-  return {customer:custName+(petName?' / '+petName:''),phone:phoneVal,weight:weightVal||'',createdCust,createdPet};
+  return {customer:custName+(petName?' / '+petName:''),phone:phoneVal,weight:weightVal||'',species:speciesVal,breed:breedVal,createdCust,createdPet};
 }
 function saveNewFlow(){
   const service=fd('service'),pay=fd('pay'),recorder=fd('recorder');
@@ -1128,10 +1145,10 @@ function saveNewFlow(){
   const weightVal=fd('weight');
   if(serviceIsBanded(service)&&num(weightVal)<=0){const wEl=document.querySelector('#bizForm [name="weight"]');if(wEl){wEl.style.borderColor='#ef5b5b';wEl.focus();}return toast('该项目按体重分档计价，请先填写体重');}
   if(wash+board+goods+pickup<=0)return toast('洗护 / 寄养 / 用品 / 接送费至少填写一项');
-  const ensured=ensureFlowCustomer(fd('customer'),fd('phone'),weightVal);
+  const ensured=ensureFlowCustomer(fd('customer'),fd('phone'),weightVal,fd('species')==='其他'?(fd('speciesCustom')||'').trim():fd('species'),(fd('species')==='其他'||fd('breed')==='其他')?(fd('breedCustom')||'').trim():fd('breed'));
   const customer=ensured.customer,phone=ensured.phone,weight=ensured.weight;
   const discount=num(fd('discount'))||10,res=priceForWeight(service,num(weight));
-  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,service,wash,board,goods,pickup,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
+  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,species:ensured.species||'',breed:ensured.breed||'',service,wash,board,goods,pickup,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
   closeBizModal();changed();render();toast((ensured.createdCust||ensured.createdPet)?'流水已保存，并自动新增'+(ensured.createdCust?'客户':'')+(ensured.createdCust&&ensured.createdPet?'、':'')+(ensured.createdPet?'宠物':'')+'档案':'流水已保存');
 }
 async function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.sourceOrderId)return toast('订单流水请通过整单退款冲正');if(!await confirmDel('确定要删除这条流水记录吗？','删除后不可恢复；如需修改，直接在表格里编辑即可。'))return;f._del=true;f._ts=nowTs();changed();renderFlow();}
