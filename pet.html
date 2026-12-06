@@ -948,8 +948,29 @@ function renderCustomers(){
       <div class="flex gap-2 mt-3 flex-wrap"><button class="btn sm" onclick="openCustomer('${c.id}')">详情</button><button class="btn sm" onclick="openPetForm('${c.id}')">添加宠物</button><button class="btn sm" onclick="openAppointmentForm(null,'${c.id}')">预约</button></div></div>`;}).join('');
   document.getElementById('customersBody').innerHTML=`<div class="card p-4 sm:p-5 anim"><div class="toolbar"><div class="flex-1"><div class="font-bold text-base">客户与宠物档案</div><div class="note">客户和宠物分开管理，消费、护理与会员账务自动汇总</div></div><input id="customerSearch" class="cell search" value="${esc(view.customerQuery)}" placeholder="姓名 / 手机号" oninput="view.customerQuery=this.value" onkeydown="if(event.key==='Enter')renderCustomers()"><button class="btn" onclick="renderCustomers()">搜索</button><button class="btn btn-accent" onclick="openCustomerForm()">新增客户</button></div>${list.length?`<div class="biz-grid">${cards}</div>`:emptyBox(q?'没有匹配的客户':'先新增客户，再添加名下宠物')}</div>`;
 }
-function openCustomerForm(id){const c=id?byId('customers',id):{};openBizModal(id?'编辑客户':'新增客户',`<form id="bizForm" onsubmit="event.preventDefault();saveCustomer('${id||''}')"><div class="form-grid"><label class="field"><span>客户姓名 *</span><input class="cell" name="name" required value="${esc(c.name||'')}" placeholder="如：小松"></label><label class="field"><span>手机号</span><input class="cell" name="phone" value="${esc(c.phone||'')}" placeholder="用于店内查找"></label><label class="field wide"><span>备注 / 偏好</span><textarea class="cell" name="note">${esc(c.note||'')}</textarea></label></div>${modalFooter('保存客户','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);}
-function saveCustomer(id){const name=fd('name');if(!name)return toast('请填写客户姓名');const old=id?byId('customers',id):null,rec=Object.assign(old?clone(old):makeRec(),{name,phone:fd('phone'),note:fd('note'),_ts:nowTs()});if(!old)S.customers.push(rec);else Object.assign(old,rec);changed();closeBizModal();renderCustomers();toast('客户档案已保存');}
+function openCustomerForm(id){
+  const c=id?byId('customers',id):{};
+  const petSection=id?'':`<div class="wide" style="margin-top:4px;padding-top:10px;border-top:1px dashed var(--line)"><b>🐾 宠物信息</b> <span class="note">（可选，填写后自动为这位客户建档）</span></div><label class="field"><span>宠物名字</span><input class="cell" name="petName" placeholder="如：豆豆"></label><label class="field"><span>类型</span><select class="cell" name="species" id="petSpecies" onchange="petSpeciesChange()">${opts(PET_SPECIES,'','请选择')}</select></label><label class="field" id="petSpeciesCustomWrap" style="display:none"><span>自定义类型</span><input class="cell" name="speciesCustom"></label><label class="field" id="petBreedWrap"><span>品种</span><select class="cell" name="breed" id="petBreed" onchange="petBreedChange()">${opts([],'','请先选择类型')}</select></label><label class="field" id="petBreedCustomWrap" style="display:none"><span>自定义品种</span><input class="cell" name="breedCustom"></label><label class="field"><span>体重（kg）</span><input class="cell" type="number" step="0.1" min="0" name="weight" placeholder="如：4.5"></label>`;
+  openBizModal(id?'编辑客户':'新增客户',`<form id="bizForm" onsubmit="event.preventDefault();saveCustomer('${id||''}')"><div class="form-grid"><label class="field"><span>客户姓名 *</span><input class="cell" name="name" required value="${esc(c.name||'')}" placeholder="如：小松"></label><label class="field"><span>手机号</span><input class="cell" name="phone" value="${esc(c.phone||'')}" placeholder="用于店内查找"></label><label class="field wide"><span>备注 / 偏好</span><textarea class="cell" name="note">${esc(c.note||'')}</textarea></label>${petSection}</div>${modalFooter('保存客户','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);
+}
+function saveCustomer(id){
+  const name=fd('name');if(!name)return toast('请填写客户姓名');
+  let pet=null;
+  if(!id){
+    const pn=(fd('petName')||'').trim();
+    if(pn){
+      const spSel=fd('species'),sp=spSel==='其他'?(fd('speciesCustom')||'').trim():spSel;
+      if(!sp)return toast('请选择宠物类型');
+      const bSel=fd('breed'),b=(spSel==='其他'||bSel==='其他')?(fd('breedCustom')||'').trim():bSel;
+      if(!b)return toast(spSel==='其他'?'请填写宠物品种':'请选择宠物品种');
+      pet={name:pn,species:sp,breed:b,weight:fd('weight')};
+    }
+  }
+  const old=id?byId('customers',id):null,rec=Object.assign(old?clone(old):makeRec(),{name,phone:fd('phone'),note:fd('note'),_ts:nowTs()});
+  if(!old)S.customers.push(rec);else Object.assign(old,rec);
+  if(pet)S.pets.push(Object.assign(makeRec(),{customerId:rec.id,...pet,_ts:nowTs()}));
+  changed();closeBizModal();renderCustomers();toast(pet?'客户与宠物档案已保存':'客户档案已保存');
+}
 async function delCustomer(id){
   if(!boss)return toast('仅老板可以删除客户');
   const c=byId('customers',id);if(!c)return;
