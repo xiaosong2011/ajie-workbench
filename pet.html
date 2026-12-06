@@ -32,6 +32,11 @@
   .tab{display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink-3);cursor:pointer;white-space:nowrap;transition:all .2s;border:1px solid transparent;background:rgba(255,255,255,.72)}
   .tab:hover{color:var(--ink-1);transform:translateY(-1px);background:#fff}
   .tab.active{background:var(--grad);color:#fff;box-shadow:0 6px 16px rgba(43,139,176,.25)}
+  #tabs{display:flex;flex-wrap:wrap;gap:8px 0;align-items:center}
+  .nav-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-right:10px;margin-right:10px;border-right:1px dashed var(--line)}
+  .nav-group.last{border-right:0;padding-right:0;margin-right:0}
+  .nav-label{font-size:11px;font-weight:800;color:var(--ink-3);letter-spacing:.1em;padding:0 3px;white-space:nowrap}
+  .nav-group .tab{padding:8px 13px;font-size:13px}
   table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
   th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:8px;text-align:center;vertical-align:middle}
   th:last-child,td:last-child{border-right:0}
@@ -204,7 +209,7 @@
     </div>
   </header>
 
-  <nav class="flex gap-2 mb-5 overflow-auto pb-1 anim" id="tabs" style="animation-delay:.05s"></nav>
+  <nav class="mb-5 anim" id="tabs" style="animation-delay:.05s"></nav>
 
   <section id="sec-overview" class="hidden"><div id="ovBody"></div></section>
   <section id="sec-today" class="hidden"><div id="todayBody"></div></section>
@@ -614,10 +619,12 @@ function closePwd(){document.getElementById('pwdModal').classList.add('hidden');
 function tryLogin(){if(document.getElementById('pwdInput').value===getPwd()){boss=true;localStorage.setItem('pet_boss','1');closePwd();cur='overview';applyRole();}else document.getElementById('pwdErr').textContent='密码错误，请重试';}
 function logout(){boss=false;localStorage.removeItem('pet_boss');cur='today';applyRole();}
 function changePwd(){const v=document.getElementById('pwdChange').value.trim();if(!v){toast('请输入新密码');return;}localStorage.setItem('pet_boss_pwd',v);document.getElementById('pwdChange').value='';toast('老板密码已修改');}
-const TABS=[['overview','经营总览',1],['today','今日工作',0],['priceList','价格表',0],['customers','客户宠物',0],['appointments','预约排班',0],['pos','开单收银',0],['flow','每日流水',0],['members','会员账务',1],['inventory','采购库存',1],['commissions','提成与工资',1],['ledger','月度台账',1],['breakeven','保本测算',1],['params','参数与备份',1]];
+const TABS=[['overview','经营总览',1,'经营'],['today','今日工作',0,'经营'],['ledger','月度台账',1,'经营'],['breakeven','保本测算',1,'经营'],['pos','开单收银',0,'门店'],['appointments','预约排班',0,'门店'],['customers','客户宠物',0,'门店'],['members','会员账务',1,'门店'],['flow','每日流水',0,'门店'],['inventory','采购库存',1,'商品'],['commissions','提成与工资',1,'员工'],['priceList','服务价格表',0,'设置'],['params','参数与备份',1,'设置']];
 const SECTIONS=TABS.map(t=>t[0]);
 function applyRole(){
-  document.getElementById('tabs').innerHTML=TABS.filter(t=>boss||!t[2]).map(t=>`<div class="tab ${cur===t[0]?'active':''}" data-t="${t[0]}" onclick="go('${t[0]}')">${t[1]}</div>`).join('');
+  const visible=TABS.filter(t=>boss||!t[2]),groups=[];
+  visible.forEach(t=>{const g=t[3]||'其他';let grp=groups.find(x=>x.name===g);if(!grp){grp={name:g,items:[]};groups.push(grp);}grp.items.push(t);});
+  document.getElementById('tabs').innerHTML=groups.map((g,gi)=>`<div class="nav-group ${gi===groups.length-1?'last':''}"><span class="nav-label">${g.name}</span>${g.items.map(t=>`<div class="tab ${cur===t[0]?'active':''}" data-t="${t[0]}" onclick="go('${t[0]}')">${t[1]}</div>`).join('')}</div>`).join('');
   document.getElementById('roleBtn').textContent=boss?'退出老板':'老板登录';
   document.getElementById('roleLine').textContent=boss?'老板模式 · 全店客户、账务、库存与利润一览':'员工工作台 · 客户、预约、开单自动同步';
   document.getElementById('flowBossHint').textContent=boss?'':'（利润等经营数据需老板密码查看）';
