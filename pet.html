@@ -291,9 +291,10 @@
         <div class="card p-4 sm:p-5 anim" style="animation-delay:.05s">
           <div class="font-bold mb-3">🛁 服务单价</div>
           <div class="tbl-scroll"><table>
-            <thead><tr><th class="l">项目</th><th class="l">说明</th><th style="min-width:96px">数值(元)</th></tr></thead>
+            <thead><tr><th class="l">项目</th><th class="l">说明</th><th style="min-width:230px">价格（元）</th></tr></thead>
             <tbody id="paramPrice"></tbody>
           </table></div>
+          <div class="note mt-2">价格直接取自门店价目表；保本测算按上表真实价格的均值计算。</div>
         </div>
         <div class="card p-4 sm:p-5 anim" style="animation-delay:.1s">
           <div class="font-bold mb-3">📊 营收结构占比 & 营业天数</div>
@@ -424,6 +425,14 @@ function priceTableAvg(){
   const large=dog.rows.filter(r=>['15-20','20-25','25-30'].includes(r[0])).flatMap(r=>[num(r[1]),num(r[2])]).filter(v=>v>0);
   const boardPrices=board.rows.map(r=>num(r[1])).filter(v=>v>0);
   return{priceSmall:mean(small),priceLarge:mean(large),priceBoard:mean(boardPrices)};
+}
+/* 服务单价展示：直接取价目表真实档位价格 */
+function priceBandLines(){
+  const dog=PRICE_DATA.find(b=>b.id==='dogGroom'),board=PRICE_DATA.find(b=>b.id==='dogBoard');
+  const line=(rows,ci)=>rows.map(r=>`${r[0]}kg ¥${r[ci]}`).join(' / ');
+  const smallRows=dog.rows.filter(r=>['0-3','3-6','6-10','10-15'].includes(r[0]));
+  const largeRows=dog.rows.filter(r=>['15-20','20-25','25-30'].includes(r[0]));
+  return{small:line(smallRows,1),large:`基础 ${line(largeRows,1)}；精致 ${line(largeRows,2)}`,board:line(board.rows,1)};
 }
 function alignPriceParams(){
   if(!S.params)return false;
@@ -1197,18 +1206,18 @@ function onManualMargin(v){S.manualMargin=v===''?'':v;S._fieldTs.manualMargin=no
 
 /* ===== 参数设置 ===== */
 const FIXED=[['rent','房租','每月固定'],['water','水电费','洗护用水多，含保底'],['salaryMM','妹妹工资','底薪，可按实际改'],['salaryStaff','洗护员工工资','底薪+提成保底'],['otherFixed','其他固定费用','设备维护、垃圾费、平台费等']];
-const PRICE=[['priceSmall','小/中型洗护均价','价目表：狗狗基础洗护 0-15kg 均值'],['priceLarge','大型/精洗均价','价目表：狗狗 15-30kg 基础+精致均值'],['priceBoard','寄养单价（元/床/天）','价目表：狗狗单笼寄养均值'],['priceGoods','用品类客单价','驱虫、零食、浴液等']];
 const RATIO=[['ratioWash','洗护营收占比','无寄养时寄养填0',1],['ratioBoard','寄养营收占比','无寄养填 0',1],['ratioGoods','用品营收占比','零食驱虫等',1],['days','月营业天数','保本按天折算',0]];
 function renderParams(){
   const mk=(arr,isR)=>arr.map(([k,label,desc,pc])=>{const disp=isR&&pc?Math.round(num(S.params[k])*100):S.params[k];
     return `<tr><td class="l">${label}</td><td class="l note">${desc}</td><td class="edit"><input class="cell num" type="number" value="${esc(disp)}" oninput="up('${k}',this.value,${isR&&pc?1:0})"></td></tr>`;}).join('');
   const custom=(S.params.fixedCustom||[]).map((x,i)=>`<tr><td class="l"><div class="flex items-center gap-2"><input class="cell" style="max-width:150px" value="${esc(x.name||'')}" placeholder="项目名称" oninput="updateFixedItem(${i},'name',this.value)"><button type="button" class="del" onclick="delFixedItem(${i})">✕</button></div></td><td class="l note">自定义</td><td class="edit"><input class="cell num" type="number" value="${esc(x.amount||0)}" oninput="updateFixedItem(${i},'amount',this.value)"></td></tr>`).join('');
   document.getElementById('paramFixed').innerHTML=mk(FIXED,false)+custom;
-  const pa=priceTableAvg();
-  document.getElementById('paramPrice').innerHTML=PRICE.map(([k,label,desc])=>{
-    if(k!=='priceGoods'){const v=k==='priceSmall'?pa.priceSmall:(k==='priceLarge'?pa.priceLarge:pa.priceBoard);return `<tr><td class="l">${label}</td><td class="l note">${desc}</td><td class="auto">¥${fmt(v)}<small class="note block">价目表自动</small></td></tr>`;}
-    return `<tr><td class="l">${label}</td><td class="l note">${desc}</td><td class="edit"><input class="cell num" type="number" value="${esc(S.params[k])}" oninput="up('${k}',this.value,0)"></td></tr>`;
-  }).join('');
+  const pl=priceBandLines();
+  document.getElementById('paramPrice').innerHTML=
+    `<tr><td class="l">小/中型洗护</td><td class="l note">狗狗基础洗护 0-15kg</td><td class="l" style="min-width:230px">${pl.small}</td></tr>`+
+    `<tr><td class="l">大型 / 精洗</td><td class="l note">狗狗 15-30kg 基础与精致</td><td class="l" style="min-width:230px">${pl.large}</td></tr>`+
+    `<tr><td class="l">寄养单价</td><td class="l note">狗狗单笼寄养 / 天</td><td class="l" style="min-width:230px">${pl.board}</td></tr>`+
+    `<tr><td class="l">用品类客单价</td><td class="l note">驱虫、零食、浴液等</td><td class="edit"><input class="cell num" type="number" value="${esc(S.params.priceGoods)}" oninput="up('priceGoods',this.value,0)"></td></tr>`;
   document.getElementById('paramRatio').innerHTML=mk(RATIO,true);
   const motiTa=document.getElementById('motiTa');if(motiTa&&motiTa!==document.activeElement)motiTa.value=getMotivations().join('\n');
   document.getElementById('fixedTotal').textContent=fmt(fixedTotal());ratioWarn();renderStaff();
