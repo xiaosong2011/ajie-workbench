@@ -219,13 +219,14 @@
         <div class="font-bold text-base flex items-center gap-2"><svg class="section-pet" aria-hidden="true" viewBox="0 0 120 120"><use href="#pet-cat"/></svg><span>每日流水</span></div>
         <button class="btn btn-accent ml-auto" onclick="addFlow()">＋ 记一笔</button>
       </div>
-      <div class="note mb-3">服务项目、收款方式、填写人为必填；洗护 / 寄养 / 用品收入至少填写一项。填完自动保存并同步给老板。在「客户/宠物」输入宠物名会自动弹出可选项，也可手输；选中后自动带出电话和体重。<span id="flowBossHint"></span></div>
+      <div class="note mb-3">服务项目、收款方式、填写人为必填；洗护 / 寄养 / 用品收入至少填写一项。在「记一笔」里选好服务项目并输入体重，会自动按价目表带出金额，再叠加折扣，金额仍可手动修改。<span id="flowBossHint"></span></div>
       <datalist id="petNamesList"></datalist>
       <div class="tbl-scroll" style="max-height:72vh"><table>
         <thead><tr>
           <th style="min-width:118px">日期</th><th class="boss" style="min-width:72px">月份</th>
           <th class="l" style="min-width:100px">客户/宠物</th><th style="min-width:96px">电话</th><th style="min-width:72px">体重(kg)</th><th class="l" style="min-width:96px">服务项目 *</th>
           <th style="min-width:80px">洗护收入</th><th style="min-width:80px">寄养收入</th><th style="min-width:80px">用品收入</th>
+          <th style="min-width:62px">折扣(折)</th>
           <th style="min-width:86px">收款方式 *</th><th class="boss" style="min-width:80px">耗材支出</th>
           <th style="min-width:82px">填写人 *</th><th class="l" style="min-width:90px">备注</th>
           <th class="boss" style="min-width:80px">当日合计</th><th style="width:42px"></th>
@@ -395,6 +396,33 @@ function seedPriceList(){
   catalogFromPrice().forEach(rec=>{if(!have.has(rec.id)){S.serviceCatalog.push(rec);have.add(rec.id);added++;}});
   S._fieldTs=S._fieldTs||{};S._fieldTs.priceListV2=nowTs();saveLocal();if(added)changed();
 }
+/* ===== 按体重自动取价（服务项目来自价目表） ===== */
+function svcTemplate(name){return String(name||'').trim().replace(/·?\s*\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?\s*kg/i,'').replace(/·?\s*>\s*\d+(?:\.\d+)?\s*kg/i,'').replace(/·$/,'').trim();}
+function svcBand(name){const m=String(name||'').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*kg/i);if(m)return[+m[1],+m[2]];const g=String(name||'').match(/>\s*(\d+(?:\.\d+)?)\s*kg/i);if(g)return[+g[1],Infinity];return null;}
+function bandHit(name,w){const b=svcBand(name);if(!b)return false;return w>=b[0]&&(b[1]===Infinity||w<b[1]);}
+function flowServiceTemplates(){const seen=new Set(),out=[];active('serviceCatalog').forEach(s=>{const t=svcTemplate(s.name);if(!t||seen.has(t))return;seen.add(t);out.push(t);});return out.sort((a,b)=>a.localeCompare(b,'zh'));}
+function priceForWeight(tpl,w){
+  const list=active('serviceCatalog').filter(s=>svcTemplate(s.name)===tpl);
+  if(!list.length)return null;
+  const banded=list.filter(s=>svcBand(s.name));
+  if(!banded.length)return{price:num(list[0].price),cat:list[0].category||'洗护'};
+  if(!w)return null;
+  const hit=banded.find(s=>bandHit(s.name,w));
+  return hit?{price:num(hit.price),cat:hit.category||'洗护'}:null;
+}
+function flowAmountField(cat){return cat==='寄养'?'board':'wash';}
+function round2(n){return Math.round(num(n)*100)/100;}
+function calcFlowPrice(){
+  const f=document.getElementById('bizForm');if(!f)return;
+  const form=new FormData(f),svc=String(form.get('service')||''),w=num(form.get('weight')),d=num(form.get('discount'))||10;
+  const hint=document.getElementById('flowOrigHint');
+  const res=priceForWeight(svc,w);
+  if(!res){if(hint)hint.textContent=svc?(w?'该项目没有匹配到对应体重档位（可能为面议），请手动填写金额。':'输入体重后自动按价目表取价。'):'选择服务项目并输入体重后自动取价。';return;}
+  const final=round2(res.price*d/10),target=flowAmountField(res.cat);
+  const wash=f.querySelector('[name="wash"]'),board=f.querySelector('[name="board"]'),el=target==='board'?board:wash,other=target==='board'?wash:board;
+  if(el)el.value=final;if(other)other.value='';
+  if(hint)hint.textContent=`原价 ¥${fmt(res.price)}${Math.abs(d-10)>1e-9?` · ${fmt(d)} 折 → ¥${fmt(final)}`:''}（已填入${target==='board'?'寄养收入':'洗护收入'}，可手动修改）`;
+}
 function defaultState(){return{schemaVersion:SCHEMA_VERSION,params:defaultParams(),flows:[],customers:[],pets:[],careEvents:[],appointments:[],serviceCatalog:defaultServices(),orders:[],products:[],stockMoves:[],memberTxns:[],memberCards:[],cardTxns:[],commissions:[],ledger:defaultLedger(),manualMargin:'',staffList:DEFAULT_STAFF.slice(),_fieldTs:{params:{},ledger:{},manualMargin:0,staffList:0}};}
 function migrateState(raw){
   const d=defaultState(),r=raw&&typeof raw==='object'?raw:{};
@@ -534,7 +562,7 @@ function csvText(rows){return '\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'
 function exportCSV(type){
   let rows=[],name=type;
   if(type==='orders'){rows=[['订单号','日期','类型','状态','客户','宠物','项目','数量','单价','成本','员工','订单实收','优惠','支付方式']];active('orders').forEach(o=>(o.items||[]).forEach(i=>rows.push([o.orderNo,o.date,o.kind==='refund'?'退款':'销售',o.status,customerName(o.customerId),petName(o.petId),i.name,i.qty,i.price,i.cost,i.staff,o.total,o.discount,o.payments.map(p=>p.method+':'+p.amount).join('+')])));}
-  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','项目','洗护收入','寄养收入','用品收入','耗材','收款方式','记录人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.service,f.wash,f.board||0,f.goods,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
+  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','项目','洗护收入','寄养收入','用品收入','折扣(折)','耗材','收款方式','填写人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.service,f.wash,f.board||0,f.goods,f.discount==null?'':f.discount,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
   else if(type==='members'){rows=[['日期','客户','业务','收款/确认额','余额变动','积分变动','说明','命令ID']];memberEntries().forEach(e=>rows.push([e.date,customerName(e.customerId),e.label,e.amount,e.balanceDelta,e.points,e.detail,e.source.commandId||'']));}
   else if(type==='inventory'){rows=[['日期','商品','业务','数量变动','变动后库存（按流水顺序）','说明','关联ID']];const moves=active('stockMoves').slice().sort((a,b)=>(a._ts||0)-(b._ts||0)),balances={};moves.forEach(m=>{const p=S.products.find(x=>x.id===m.productId)||{};balances[m.productId]=money((balances[m.productId]||0)+num(m.delta));rows.push([m.date,p.name||'已删除商品',m.type,m.delta,balances[m.productId],m.note,m.refId||'']);});}
   else if(type==='commissions'){rows=[['日期','员工','来源项目','订单号','提成率','提成金额','关联ID']];active('commissions').filter(c=>monthOf(c.date)===view.commissionMonth).forEach(c=>{const o=S.orders.find(x=>x.id===c.orderId)||{};rows.push([c.date,c.staff,c.source,o.orderNo||c.orderId,c.rate,c.amount,c.refId]);});}
@@ -841,17 +869,17 @@ function renderOverview(){
 function flowPetOptions(){const dl=document.getElementById('petNamesList');if(dl)dl.innerHTML=active('pets').map(p=>{const o=byId('customers',p.customerId);return `<option value="${esc(p.name)}" label="${esc((o?o.name+' · ':'')+(p.breed||p.species||'宠物'))}"></option>`;}).join('');}
 function flowRow(f){
   const total=num(f.wash)+num(f.board)+num(f.goods);
-  if(f.sourceOrderId)return `<tr><td>${esc(f.date)}</td><td class="boss auto">${monthOf(f.date)||'—'}</td><td class="l">${esc(f.customer)}</td><td>${esc(f.phone||'—')}</td><td>${f.weight?esc(f.weight):'—'}</td><td class="l">${esc(f.service)}</td><td class="auto">${fmt(f.wash)}</td><td class="auto">${fmt(f.board)}</td><td class="auto">${fmt(f.goods)}</td><td>${esc(f.pay)}</td><td class="boss auto">${fmt(f.material)}</td><td>${esc(f.recorder)}</td><td class="l note">订单流水 · ${esc(f.note||'')}</td><td class="boss auto">${fmt(total)}</td><td><span class="status">锁定</span></td></tr>`;
+  if(f.sourceOrderId)return `<tr><td>${esc(f.date)}</td><td class="boss auto">${monthOf(f.date)||'—'}</td><td class="l">${esc(f.customer)}</td><td>${esc(f.phone||'—')}</td><td>${f.weight?esc(f.weight):'—'}</td><td class="l">${esc(f.service)}</td><td class="auto">${fmt(f.wash)}</td><td class="auto">${fmt(f.board)}</td><td class="auto">${fmt(f.goods)}</td><td>${fmt(num(f.discount)||10)}</td><td>${esc(f.pay)}</td><td class="boss auto">${fmt(f.material)}</td><td>${esc(f.recorder)}</td><td class="l note">订单流水 · ${esc(f.note||'')}</td><td class="boss auto">${fmt(total)}</td><td><span class="status">锁定</span></td></tr>`;
   return `<tr>
     <td><input class="cell" type="date" value="${esc(f.date)}" oninput="uf('${f.id}','date',this.value,this)"></td>
     <td class="boss auto">${monthOf(f.date)||'—'}</td>
     <td><input class="cell" list="petNamesList" placeholder="选宠物或手输" value="${esc(f.customer)}" oninput="uf('${f.id}','customer',this.value,this)" onchange="flowPickPet('${f.id}',this.value,this)"></td>
     <td><input class="cell" data-flow-field="phone" placeholder="电话" value="${esc(f.phone||'')}" oninput="uf('${f.id}','phone',this.value,this)"></td>
     <td><input class="cell num" data-flow-field="weight" type="number" step="0.1" placeholder="体重kg" value="${esc(f.weight||'')}" oninput="uf('${f.id}','weight',this.value,this)"></td>
-    <td><input class="cell" placeholder="洗澡/精洗/驱虫" value="${esc(f.service)}" style="${f.service?'':'border-color:#ef5b5b'}" oninput="uf('${f.id}','service',this.value,this)"></td>
-    <td class="edit"><input class="cell num" type="number" placeholder="¥ 如55" value="${esc(f.wash)}" oninput="uf('${f.id}','wash',this.value,this)"></td>
-    <td class="edit"><input class="cell num" type="number" placeholder="¥ 如80" value="${esc(f.board)}" oninput="uf('${f.id}','board',this.value,this)"></td>
-    <td class="edit"><input class="cell num" type="number" placeholder="¥ 如30" value="${esc(f.goods)}" oninput="uf('${f.id}','goods',this.value,this)"></td>
+    <td><input class="cell" placeholder="洗澡/精洗/驱虫" value="${esc(f.service)}" style="${f.service?'':'border-color:#ef5b5b'}" oninput="uf('${f.id}','service',this.value,this)"></td>    <td class="edit"><input class="cell num" data-amt="wash" type="number" placeholder="¥ 如55" value="${esc(f.wash)}" oninput="uf('${f.id}','wash',this.value,this)"></td>
+    <td class="edit"><input class="cell num" data-amt="board" type="number" placeholder="¥ 如80" value="${esc(f.board)}" oninput="uf('${f.id}','board',this.value,this)"></td>
+    <td class="edit"><input class="cell num" data-amt="goods" type="number" placeholder="¥ 如30" value="${esc(f.goods)}" oninput="uf('${f.id}','goods',this.value,this)"></td>
+    <td class="edit"><input class="cell num" type="number" min="0" max="10" step="0.1" title="折扣（折）" value="${esc(f.discount==null?10:f.discount)}" oninput="ufDiscount('${f.id}',this.value,this)"></td>
     <td><select class="cell" style="${f.pay?'':'border-color:#ef5b5b'}" onchange="uf('${f.id}','pay',this.value,this)">${opts(PAY_METHODS,f.pay,'选收款')}</select></td>
     <td class="boss edit"><input class="cell num" type="number" placeholder="¥ 如5" value="${esc(f.material)}" oninput="uf('${f.id}','material',this.value,this)"></td>
     <td><select class="cell" style="${f.recorder?'':'border-color:#ef5b5b'}" onchange="uf('${f.id}','recorder',this.value,this)">${opts(S.staffList||DEFAULT_STAFF,f.recorder,'选名字')}</select></td>
@@ -878,7 +906,7 @@ function flowPickPet(id,value,el){
 function renderFlow(){
   flowPetOptions();
   const list=liveFlows().slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a._ts||0)-(b._ts||0));
-  document.getElementById('flowBody').innerHTML=list.map(flowRow).join('')||'<tr><td colspan="15" class="note" style="padding:24px"><svg class="empty-paw" aria-hidden="true" viewBox="0 0 64 64"><use href="#pet-paw"/></svg>还没有记录，点右上角「＋ 记一笔」开始</td></tr>';
+  document.getElementById('flowBody').innerHTML=list.map(flowRow).join('')||'<tr><td colspan="16" class="note" style="padding:24px"><svg class="empty-paw" aria-hidden="true" viewBox="0 0 64 64"><use href="#pet-paw"/></svg>还没有记录，点右上角「＋ 记一笔」开始</td></tr>';
   document.querySelectorAll('#sec-flow .boss').forEach(e=>e.style.display=boss?'':'none');
 }
 function uf(id,k,v,el){
@@ -891,18 +919,44 @@ function uf(id,k,v,el){
     if(num(v)<=0&&others<=0){toast('洗护 / 寄养 / 用品收入至少保留一项');if(el)el.value=f[k]===undefined?'':f[k];return;}
   }
   f[k]=v;f._ts=nowTs();changed();
+  if(k==='weight'||k==='service')autoPriceInline(f,el);
   const tr=el?el.closest('tr'):null;if(!tr)return;
   const autos=tr.querySelectorAll('.boss.auto');
   if(k==='date'&&autos[0])autos[0].textContent=monthOf(f.date)||'—';
   if((k==='wash'||k==='board'||k==='goods')&&autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
+}
+function autoPriceInline(f,el){
+  if(num(f.wash)+num(f.board)+num(f.goods)>0)return;
+  const w=num(f.weight);if(!w)return;
+  const res=priceForWeight(svcTemplate(f.service),w);if(!res)return;
+  const d=num(f.discount)||10,target=flowAmountField(res.cat),final=round2(res.price*d/10),other=target==='board'?'wash':'board';
+  f[target]=final;f[other]=0;f.orig=res.price;f.priceField=target;f.discount=d;f._ts=nowTs();changed();
+  const tr=el?el.closest('tr'):null;if(!tr)return;
+  const inp=tr.querySelector(`[data-amt="${target}"]`);if(inp)inp.value=final;
+  const oi=tr.querySelector(`[data-amt="${other}"]`);if(oi)oi.value='';
+  const di=tr.querySelector('input[title="折扣（折）"]');if(di)di.value=d;
+  const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
+}
+function ufDiscount(id,v,el){
+  const f=S.flows.find(x=>x.id===id);if(!f||f.sourceOrderId)return;
+  const n=num(v),dd=(n>0&&n<=10)?n:10;
+  f.discount=dd;f._ts=nowTs();
+  if(f.orig&&f.priceField)f[f.priceField]=round2(num(f.orig)*dd/10);
+  changed();
+  if(el&&num(v)!==dd)el.value=dd;
+  const tr=el?el.closest('tr'):null;if(!tr)return;
+  if(f.priceField){const inp=tr.querySelector(`[data-amt="${f.priceField}"]`);if(inp)inp.value=f[f.priceField];}
+  const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
 }
 function addFlow(){
   openBizModal('记一笔流水',`<form id="bizForm" onsubmit="event.preventDefault();saveNewFlow()"><div class="form-grid">
     <label class="field"><span>日期 *</span><input class="cell" type="date" name="date" value="${localDate()}"></label>
     <label class="field"><span>客户 / 宠物</span><input class="cell" list="petNamesList" name="customer" placeholder="输入宠物名自动匹配，也可手输"></label>
     <label class="field"><span>电话</span><input class="cell" name="phone" placeholder="选填"></label>
-    <label class="field"><span>体重(kg)</span><input class="cell num" type="number" step="0.1" name="weight" placeholder="选填"></label>
-    <label class="field wide"><span>服务项目 *</span><input class="cell" name="service" required placeholder="洗澡 / 精洗 / 寄养 / 驱虫…"></label>
+    <label class="field"><span>体重(kg)</span><input class="cell num" type="number" step="0.1" name="weight" placeholder="输入后自动取价" oninput="calcFlowPrice()"></label>
+    <label class="field wide"><span>服务项目 *</span><select class="cell" name="service" required onchange="calcFlowPrice()">${opts(flowServiceTemplates(),'','请选择项目')}</select></label>
+    <label class="field"><span>折扣（折）</span><input class="cell num" type="number" min="0" max="10" step="0.1" name="discount" value="10" oninput="calcFlowPrice()"></label>
+    <div class="field wide note" id="flowOrigHint">选择服务项目并输入体重后，自动按价目表取价。</div>
     <label class="field"><span>洗护收入</span><input class="cell num" type="number" min="0" step="0.01" name="wash" placeholder="¥ 0"></label>
     <label class="field"><span>寄养收入</span><input class="cell num" type="number" min="0" step="0.01" name="board" placeholder="¥ 0"></label>
     <label class="field"><span>用品收入</span><input class="cell num" type="number" min="0" step="0.01" name="goods" placeholder="¥ 0"></label>
@@ -910,7 +964,7 @@ function addFlow(){
     <label class="field"><span>耗材支出</span><input class="cell num" type="number" min="0" step="0.01" name="material" placeholder="¥ 选填"></label>
     <label class="field"><span>填写人 *</span><select class="cell" name="recorder" required>${opts(S.staffList||DEFAULT_STAFF,'','请选择')}</select></label>
     <label class="field wide"><span>备注</span><input class="cell" name="note" placeholder="选填"></label>
-  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品收入至少填写一项。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
+  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品收入至少填写一项。自动取价后仍可手动修改金额。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
 }
 function saveNewFlow(){
   const service=fd('service'),pay=fd('pay'),recorder=fd('recorder');
@@ -922,7 +976,8 @@ function saveNewFlow(){
   let customer=fd('customer'),phone=fd('phone'),weight=fd('weight');
   const pet=active('pets').find(p=>(p.name||'').trim()===customer.trim());
   if(pet){const owner=byId('customers',pet.customerId);customer=(owner?owner.name+' / ':'')+pet.name;if(!phone&&owner&&owner.phone)phone=owner.phone;if(!weight&&pet.weight)weight=pet.weight;}
-  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,service,wash,board,goods,pay,material:num(fd('material')),recorder,note:fd('note')}));
+  const discount=num(fd('discount'))||10,res=priceForWeight(service,num(weight));
+  S.flows.push(makeRec({date:fd('date')||localDate(),customer,phone,weight,service,wash,board,goods,pay,material:num(fd('material')),recorder,note:fd('note'),discount,orig:res?res.price:'',priceField:res?flowAmountField(res.cat):''}));
   closeBizModal();changed();render();toast('流水已保存');
 }
 async function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.sourceOrderId)return toast('订单流水请通过整单退款冲正');if(!await confirmDel('确定要删除这条流水记录吗？','删除后不可恢复；如需修改，直接在表格里编辑即可。'))return;f._del=true;f._ts=nowTs();changed();renderFlow();}
