@@ -364,6 +364,7 @@ let sb=null,sbChannel=null,lastCloudTime=0,lastCloudVersion=null,lastSaveTs=null
 const BASE_MONTHS=['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11'];
 const DEFAULT_STAFF=['妹妹','洗护师'];
 const PAY_METHODS=['微信','支付宝','现金','银行卡','美团/团购','其他'];
+const WASH_COMMISSION_RATE=0.15;
 const ENTITY_KEYS=['flows','customers','pets','careEvents','appointments','serviceCatalog','orders','products','stockMoves','memberTxns','memberCards','cardTxns','commissions'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -432,14 +433,15 @@ function calcFlowPrice(){
   if(el)el.value=final;if(other)other.value='';
   if(hint)hint.textContent=`原价 ¥${fmt(res.price)}${Math.abs(d-10)>1e-9?` · ${fmt(d)} 折 → ¥${fmt(final)}`:''}（已填入${target==='board'?'寄养收入':'洗护收入'}，可手动修改）`;
 }
-function defaultState(){return{schemaVersion:SCHEMA_VERSION,params:defaultParams(),flows:[],customers:[],pets:[],careEvents:[],appointments:[],serviceCatalog:defaultServices(),orders:[],products:[],stockMoves:[],memberTxns:[],memberCards:[],cardTxns:[],commissions:[],ledger:defaultLedger(),manualMargin:'',staffList:DEFAULT_STAFF.slice(),_fieldTs:{params:{},ledger:{},manualMargin:0,staffList:0}};}
+function defaultState(){return{schemaVersion:SCHEMA_VERSION,params:defaultParams(),flows:[],customers:[],pets:[],careEvents:[],appointments:[],serviceCatalog:defaultServices(),orders:[],products:[],stockMoves:[],memberTxns:[],memberCards:[],cardTxns:[],commissions:[],ledger:defaultLedger(),manualMargin:'',staffList:DEFAULT_STAFF.slice(),staffSalaries:{},_fieldTs:{params:{},ledger:{},manualMargin:0,staffList:0,staffSalaries:{}}};}
 function migrateState(raw){
   const d=defaultState(),r=raw&&typeof raw==='object'?raw:{};
   Object.assign(d,r);d.schemaVersion=SCHEMA_VERSION;d.params=Object.assign(defaultParams(),r.params||{});
   ENTITY_KEYS.forEach(k=>{d[k]=(Array.isArray(r[k])?r[k]:(k==='serviceCatalog'?defaultServices():[])).map(x=>makeRec(Object.assign({_ts:0},x||{})));});
   d.ledger=Object.assign(defaultLedger(),r.ledger||{});Object.keys(d.ledger).forEach(m=>d.ledger[m]=Object.assign(blankLedger(),d.ledger[m]||{}));
   d.staffList=Array.isArray(r.staffList)?r.staffList.slice():DEFAULT_STAFF.slice();d.manualMargin=r.manualMargin==null?'':r.manualMargin;
-  d._fieldTs=Object.assign({params:{},ledger:{},manualMargin:0,staffList:0},r._fieldTs||{});d._fieldTs.params=Object.assign({},r._fieldTs&&r._fieldTs.params);d._fieldTs.ledger=Object.assign({},r._fieldTs&&r._fieldTs.ledger);
+  d.staffSalaries=Object.assign({},r.staffSalaries||{});
+  d._fieldTs=Object.assign({params:{},ledger:{},manualMargin:0,staffList:0},r._fieldTs||{});d._fieldTs.params=Object.assign({},r._fieldTs&&r._fieldTs.params);d._fieldTs.ledger=Object.assign({},r._fieldTs&&r._fieldTs.ledger);d._fieldTs.staffSalaries=Object.assign({},r._fieldTs&&r._fieldTs.staffSalaries);
   return d;
 }
 function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LKEY));if(d&&d.params&&Array.isArray(d.flows))return migrateState(d);}catch(e){}return defaultState();}
@@ -537,7 +539,7 @@ function closePwd(){document.getElementById('pwdModal').classList.add('hidden');
 function tryLogin(){if(document.getElementById('pwdInput').value===getPwd()){boss=true;localStorage.setItem('pet_boss','1');closePwd();cur='overview';applyRole();}else document.getElementById('pwdErr').textContent='密码错误，请重试';}
 function logout(){boss=false;localStorage.removeItem('pet_boss');cur='today';applyRole();}
 function changePwd(){const v=document.getElementById('pwdChange').value.trim();if(!v){toast('请输入新密码');return;}localStorage.setItem('pet_boss_pwd',v);document.getElementById('pwdChange').value='';toast('老板密码已修改');}
-const TABS=[['overview','经营总览',1],['today','今日工作',0],['priceList','价格表',0],['customers','客户宠物',0],['appointments','预约排班',0],['pos','开单收银',0],['flow','每日流水',0],['members','会员账务',1],['inventory','采购库存',1],['commissions','提成报表',1],['ledger','月度台账',1],['breakeven','保本测算',1],['params','参数与备份',1]];
+const TABS=[['overview','经营总览',1],['today','今日工作',0],['priceList','价格表',0],['customers','客户宠物',0],['appointments','预约排班',0],['pos','开单收银',0],['flow','每日流水',0],['members','会员账务',1],['inventory','采购库存',1],['commissions','提成与工资',1],['ledger','月度台账',1],['breakeven','保本测算',1],['params','参数与备份',1]];
 const SECTIONS=TABS.map(t=>t[0]);
 function applyRole(){
   document.getElementById('tabs').innerHTML=TABS.filter(t=>boss||!t[2]).map(t=>`<div class="tab ${cur===t[0]?'active':''}" data-t="${t[0]}" onclick="go('${t[0]}')">${t[1]}</div>`).join('');
@@ -563,8 +565,18 @@ function render(){const fn={overview:renderOverview,today:renderToday,priceList:
 /* ===== 提成报表与数据导出 ===== */
 function renderCommissions(){
   const month=view.commissionMonth,list=active('commissions').filter(c=>monthOf(c.date)===month).sort((a,b)=>(b._ts||0)-(a._ts||0)),staffs=[...new Set(list.map(c=>c.staff))];
-  document.getElementById('commissionsBody').innerHTML=`<div class="card p-4 sm:p-5 mb-4 anim"><div class="toolbar"><div class="flex-1"><div class="font-bold">员工提成报表</div><div class="note">按订单行折后实收 × 下单时提成率计算；退款自动产生负冲记录</div></div><select class="cell" style="width:auto;border:1px solid var(--line);background:#fff" onchange="view.commissionMonth=this.value;renderCommissions()">${allMonths().reverse().map(m=>`<option value="${m}" ${m===month?'selected':''}>${m}</option>`).join('')}</select><button class="btn" onclick="exportCSV('commissions')">导出本月 CSV</button></div><div class="biz-grid">${staffs.map(staff=>{const rows=list.filter(c=>c.staff===staff),positive=sumBy(rows.filter(c=>c.amount>0),c=>c.amount),negative=sumBy(rows.filter(c=>c.amount<0),c=>c.amount);return `<div class="biz-item"><div class="flex items-center"><b class="flex-1 text-base">${esc(staff)}</b><b class="money">¥${fmt(sumBy(rows,c=>c.amount))}</b></div><div class="note mt-2">${rows.length} 笔订单行 · 正提成 ¥${fmt(positive)} · 退款冲回 ${fmt(negative)}</div></div>`;}).join('')||emptyBox('本月暂无提成记录')}</div></div>
+  const salaryNames=[...new Set([...(S.staffList||[]),...staffs])];
+  const commOf=n=>sumBy(list.filter(c=>c.staff===n),c=>c.amount);
+  const salaryRows=salaryNames.map(n=>{const base=num(S.staffSalaries&&S.staffSalaries[n]),comm=commOf(n);return `<div class="metric-line"><span><b>${esc(n)}</b><small class="note block">底薪 ¥${fmt(base)} + 提成 ¥${fmt(comm)}</small></span><span class="flex items-center gap-2"><input class="cell num" style="max-width:110px" type="number" min="0" step="1" value="${esc(S.staffSalaries&&S.staffSalaries[n]!=null?S.staffSalaries[n]:'')}" placeholder="底薪" onchange="setStaffSalary(decodeURIComponent('${encodeURIComponent(n)}'),this.value)"><b class="money">¥${fmt(base+comm)}</b></span></div>`;}).join('');
+  const totalSalary=salaryNames.reduce((a,n)=>a+num(S.staffSalaries&&S.staffSalaries[n])+commOf(n),0);
+  document.getElementById('commissionsBody').innerHTML=`<div class="card p-4 sm:p-5 mb-4 anim"><div class="toolbar mb-2"><div class="flex-1"><div class="font-bold">员工工资结算 · ${month}</div><div class="note">应付工资 = 底薪 + 本月提成；洗护类提成按折后实收 15%，其他项目按服务目录比例</div></div><span class="note">合计 <b class="money" style="color:var(--ink-1)">¥${fmt(totalSalary)}</b></span></div>${salaryRows||emptyBox('本月暂无员工数据')}</div>
+  <div class="card p-4 sm:p-5 mb-4 anim"><div class="toolbar"><div class="flex-1"><div class="font-bold">员工提成报表</div><div class="note">按订单行折后实收 × 下单时提成率计算；退款自动产生负冲记录</div></div><select class="cell" style="width:auto;border:1px solid var(--line);background:#fff" onchange="view.commissionMonth=this.value;renderCommissions()">${allMonths().reverse().map(m=>`<option value="${m}" ${m===month?'selected':''}>${m}</option>`).join('')}</select><button class="btn" onclick="exportCSV('commissions')">导出本月 CSV</button></div><div class="biz-grid">${staffs.map(staff=>{const rows=list.filter(c=>c.staff===staff),positive=sumBy(rows.filter(c=>c.amount>0),c=>c.amount),negative=sumBy(rows.filter(c=>c.amount<0),c=>c.amount);return `<div class="biz-item"><div class="flex items-center"><b class="flex-1 text-base">${esc(staff)}</b><b class="money">¥${fmt(sumBy(rows,c=>c.amount))}</b></div><div class="note mt-2">${rows.length} 笔订单行 · 正提成 ¥${fmt(positive)} · 退款冲回 ${fmt(negative)}</div></div>`;}).join('')||emptyBox('本月暂无提成记录')}</div></div>
   <div class="card p-4 sm:p-5 anim"><div class="font-bold mb-3">提成明细</div><div class="tbl-scroll"><table><thead><tr><th>日期</th><th>员工</th><th class="l">来源项目</th><th>订单号</th><th>提成率</th><th>提成金额</th></tr></thead><tbody>${list.map(c=>{const o=S.orders.find(x=>x.id===c.orderId)||{};return `<tr><td>${esc(c.date)}</td><td>${esc(c.staff)}</td><td class="l">${esc(c.source)}</td><td>${esc(o.orderNo||c.orderId)}</td><td>${fmt1(num(c.rate)*100)}%</td><td class="money ${c.amount<0?'negative':'positive'}">${c.amount>0?'+':''}${fmt(c.amount)}</td></tr>`;}).join('')||'<tr><td colspan="6" class="note">暂无记录</td></tr>'}</tbody></table></div></div>`;
+}
+function setStaffSalary(name,v){
+  const n=String(name||'').trim();if(!n)return;
+  S.staffSalaries=S.staffSalaries||{};S._fieldTs.staffSalaries=S._fieldTs.staffSalaries||{};
+  S.staffSalaries[n]=num(v);S._fieldTs.staffSalaries[n]=nowTs();changed();renderCommissions();toast('底薪已保存');
 }
 function downloadFile(name,content,mime){const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function csvText(rows){return '\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replaceAll('"','""')+'"').join(',')).join('\r\n');}
@@ -625,7 +637,7 @@ function validateAndBuildSale(d){
   if(!d.items.length)throw new Error('请至少添加一项服务或商品');
   const gross=orderGross({items:d.items}),discount=money(num(d.discount)),total=money(gross-discount);
   if(gross<=0||total<=0||discount<0||discount>=gross)throw new Error('订单金额或优惠不正确');
-  d.items.forEach(it=>{if(num(it.qty)<=0||num(it.price)<0)throw new Error('订单明细数量或单价不正确');});
+  d.items.forEach(it=>{if(num(it.qty)<=0||num(it.price)<0)throw new Error('订单明细数量或单价不正确');if(it.kind!=='product'&&it.category==='洗护')it.commissionRate=WASH_COMMISSION_RATE;});
   if(d.petId&&(byId('pets',d.petId)||{}).customerId!==d.customerId)throw new Error('宠物不属于所选客户');
   if(d.appointmentId){const a=byId('appointments',d.appointmentId);if(!a||a.status==='已取消')throw new Error('预约不存在或已取消');if(active('orders').some(o=>o.kind!=='refund'&&o.status==='已完成'&&o.appointmentId===d.appointmentId))throw new Error('该预约已有有效订单，不能重复开单');}
   const needed={};d.items.filter(i=>i.kind==='product').forEach(i=>needed[i.refId]=money((needed[i.refId]||0)+num(i.qty)));
@@ -662,7 +674,7 @@ function reverseOrder(id){
   S.orders.push(refund);original.status='已退款';original._ts=nowTs();postOrderArtifacts(refund);return refund;
 }
 async function refundOrder(id){if(!await confirmDel('确定要整单退款吗？','将生成反向流水、回库、余额/卡次/积分与提成冲正记录，历史原单会保留。'))return;try{await transact(()=>reverseOrder(id));closeBizModal();render();toast('退款冲正已完成');}catch(e){toast(e.message||'退款失败');}}
-function openServiceManager(){if(!boss)return;const list=active('serviceCatalog');openBizModal('服务价目与提成比例',`<div class="toolbar"><span class="note flex-1">订单保存价格、成本和提成率快照，后续改价不影响历史。</span><button class="btn btn-accent sm" onclick="openServiceForm()">新增服务</button></div>${list.map(s=>`<div class="metric-line"><span><b>${esc(s.name)}</b><small class="note block">${esc(s.category)} · 成本 ¥${fmt(s.cost)} · 提成 ${fmt1(num(s.commissionRate)*100)}%</small></span><span class="flex gap-2 items-center"><b>¥${fmt(s.price)}</b><button class="btn sm" onclick="openServiceForm('${s.id}')">编辑</button><button class="del" onclick="deleteService('${s.id}')">✕</button></span></div>`).join('')||'<div class="note">暂无服务</div>'}`);}
+function openServiceManager(){if(!boss)return;const list=active('serviceCatalog');openBizModal('服务价目与提成比例',`<div class="toolbar"><span class="note flex-1">订单保存价格、成本和提成率快照，后续改价不影响历史。洗护类统一按折后实收 15% 计提，此处的提成比例对寄养/美容/其他服务生效。</span><button class="btn btn-accent sm" onclick="openServiceForm()">新增服务</button></div>${list.map(s=>`<div class="metric-line"><span><b>${esc(s.name)}</b><small class="note block">${esc(s.category)} · 成本 ¥${fmt(s.cost)} · 提成 ${fmt1(num(s.commissionRate)*100)}%</small></span><span class="flex gap-2 items-center"><b>¥${fmt(s.price)}</b><button class="btn sm" onclick="openServiceForm('${s.id}')">编辑</button><button class="del" onclick="deleteService('${s.id}')">✕</button></span></div>`).join('')||'<div class="note">暂无服务</div>'}`);}
 function openServiceForm(id){if(!boss)return;const s=id?byId('serviceCatalog',id):{};openBizModal(id?'编辑服务':'新增服务',`<form id="bizForm" onsubmit="event.preventDefault();saveService('${id||''}')"><div class="form-grid"><label class="field"><span>服务名称 *</span><input class="cell" name="name" required value="${esc(s.name||'')}"></label><label class="field"><span>类别</span><select class="cell" name="category">${opts(['洗护','寄养','美容','其他服务'],s.category||'洗护','')}</select></label><label class="field"><span>售价（元）</span><input class="cell" name="price" type="number" min="0" step="0.01" value="${esc(s.price||'')}"></label><label class="field"><span>单次耗材成本（元）</span><input class="cell" name="cost" type="number" min="0" step="0.01" value="${esc(s.cost||0)}"></label><label class="field"><span>服务提成比例（%）</span><input class="cell" name="commissionRate" type="number" min="0" max="100" step="0.1" value="${esc(num(s.commissionRate)*100||10)}"></label></div>${modalFooter('保存服务','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);}
 function saveService(id){if(!boss||!fd('name'))return;const old=id?byId('serviceCatalog',id):null,rec=Object.assign(old?clone(old):makeRec(),{name:fd('name'),category:fd('category'),price:num(fd('price')),cost:num(fd('cost')),commissionRate:num(fd('commissionRate'))/100,_ts:nowTs()});if(old)Object.assign(old,rec);else S.serviceCatalog.push(rec);changed();openServiceManager();toast('服务价目已保存');}
 async function deleteService(id){if(!boss||!await confirmDel('确定要下架该服务吗？','历史订单不受影响。'))return;const s=byId('serviceCatalog',id);if(s){s._del=true;s._ts=nowTs();changed();openServiceManager();}}
@@ -1092,7 +1104,9 @@ function mergeStates(local,cloud){
   ENTITY_KEYS.forEach(k=>out[k]=mergeRecords(l[k],c[k]));
   Object.keys(out.params).forEach(k=>{const lt=num(l._fieldTs.params[k]),ct=num(c._fieldTs.params[k]);out.params[k]=lt>ct||c.params[k]===undefined?l.params[k]:c.params[k];out._fieldTs.params[k]=Math.max(lt,ct);});
   const months=new Set([...Object.keys(l.ledger),...Object.keys(c.ledger)]);months.forEach(m=>{out.ledger[m]=out.ledger[m]||blankLedger();out._fieldTs.ledger[m]=out._fieldTs.ledger[m]||{};Object.keys(blankLedger()).forEach(k=>{const lt=num(l._fieldTs.ledger[m]&&l._fieldTs.ledger[m][k]),ct=num(c._fieldTs.ledger[m]&&c._fieldTs.ledger[m][k]);out.ledger[m][k]=lt>ct||(c.ledger[m]||{})[k]===undefined?(l.ledger[m]||{})[k]:(c.ledger[m]||{})[k];out._fieldTs.ledger[m][k]=Math.max(lt,ct);});});
-  ['manualMargin','staffList'].forEach(k=>{const lt=num(l._fieldTs[k]),ct=num(c._fieldTs[k]);out[k]=lt>ct?clone(l[k]):clone(c[k]);out._fieldTs[k]=Math.max(lt,ct);});out._fieldTs.priceListV2=Math.max(num(l._fieldTs.priceListV2)||0,num(c._fieldTs.priceListV2)||0)||undefined;return out;
+  ['manualMargin','staffList'].forEach(k=>{const lt=num(l._fieldTs[k]),ct=num(c._fieldTs[k]);out[k]=lt>ct?clone(l[k]):clone(c[k]);out._fieldTs[k]=Math.max(lt,ct);});
+  const salaryNames=new Set([...Object.keys(l.staffSalaries||{}),...Object.keys(c.staffSalaries||{})]);salaryNames.forEach(n=>{const lt=num(l._fieldTs.staffSalaries&&l._fieldTs.staffSalaries[n]),ct=num(c._fieldTs.staffSalaries&&c._fieldTs.staffSalaries[n]);out.staffSalaries[n]=lt>ct?(l.staffSalaries||{})[n]:(c.staffSalaries||{})[n];out._fieldTs.staffSalaries[n]=Math.max(lt,ct);});
+  out._fieldTs.priceListV2=Math.max(num(l._fieldTs.priceListV2)||0,num(c._fieldTs.priceListV2)||0)||undefined;return out;
 }
 async function readRemote(){if(!sb)throw new Error('尚未连接云端');const {data,error}=await sb.from(TABLE).select('data,updated_at').eq('workspace_id',WS).maybeSingle();if(error)throw error;return{state:data&&data.data?data.data:null,version:data&&data.updated_at?data.updated_at:null,time:data&&data.updated_at?new Date(data.updated_at).getTime():0};}
 async function writeRemote(state,version){
