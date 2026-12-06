@@ -426,9 +426,11 @@ function priceTableAvg(){
 }
 function alignPriceParams(){
   if(!S.params)return false;
-  if(num(S.params.priceAligned)>=2)return false;
+  if(num(S.params.priceAligned)>=3)return false;
   const a=priceTableAvg();if(!a.priceSmall||!a.priceLarge||!a.priceBoard)return false;
-  S.params.priceSmall=a.priceSmall;S.params.priceLarge=a.priceLarge;S.params.priceBoard=a.priceBoard;S.params.priceAligned=2;
+  const ts=nowTs();S.params.priceSmall=a.priceSmall;S.params.priceLarge=a.priceLarge;S.params.priceBoard=a.priceBoard;S.params.priceAligned=3;
+  S._fieldTs=S._fieldTs||{};S._fieldTs.params=S._fieldTs.params||{};
+  ['priceSmall','priceLarge','priceBoard','priceAligned'].forEach(k=>S._fieldTs.params[k]=ts);
   changed();return true;
 }
 /* ===== 按体重自动取价（服务项目来自价目表） ===== */
