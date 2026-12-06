@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Happy 小狗宠物店 · 完整经营工作台</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
   :root{
     --ink-1:#18343c;--ink-2:#4b656d;--ink-3:#82999f;--line:#dfecea;--bg:#f3f8f7;--card:#fff;
@@ -358,7 +358,7 @@
 const SB_URL='https://aofcpsdmdzvzsfdvisxu.supabase.co';
 const SB_KEY='sb_publishable_fPeWq7ZPmMAGhNtEIgKqAg_l4oiZK7Y';
 const WS='ajie-pet',TABLE='workbench_data',LKEY='pet_calc_v2',SCHEMA_VERSION=2;
-let sb=null,sbChannel=null,lastCloudTime=0,lastCloudVersion=null,lastSaveTs=null,isRemote=false,saveTimer=null,saving=false,firstSync=false,saveRevision=0;
+let sb=null,cloudOk=false,lastSyncError='',lastCloudTime=0,lastCloudVersion=null,lastSaveTs=null,isRemote=false,saveTimer=null,saving=false,firstSync=false,saveRevision=0;
 
 /* ===== 默认数据与幂等迁移 ===== */
 const BASE_MONTHS=['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11'];
@@ -1145,7 +1145,7 @@ function ratioWarn(){const s=num(S.params.ratioWash)+num(S.params.ratioBoard)+nu
 
 /* ===== 云同步：全实体合并、墓碑保留、updated_at 条件更新 ===== */
 let syncPromise=null;
-function badge(st,tx){const b=document.getElementById('syncBadge');b.className='badge '+st;document.getElementById('syncText').textContent=tx;}
+function badge(st,tx){const b=document.getElementById('syncBadge');b.className='badge '+st;b.title=lastSyncError||'';b.style.cursor=lastSyncError?'pointer':'';b.onclick=lastSyncError?function(){toast(lastSyncError);}:null;document.getElementById('syncText').textContent=tx;}
 function mergeRecords(local,cloud){const map=new Map();(cloud||[]).forEach(f=>{if(f&&f.id)map.set(f.id,f);});(local||[]).forEach(f=>{if(!f||!f.id)return;const c=map.get(f.id);if(!c||num(f._ts)>=num(c._ts))map.set(f.id,f);});return [...map.values()];}
 function mergeStates(local,cloud){
   if(!cloud)return migrateState(local);const l=migrateState(local),c=migrateState(cloud),out=defaultState();out.schemaVersion=SCHEMA_VERSION;
@@ -1157,29 +1157,42 @@ function mergeStates(local,cloud){
   const roleNames=new Set([...Object.keys(l.staffRoles||{}),...Object.keys(c.staffRoles||{})]);roleNames.forEach(n=>{const lt=num(l._fieldTs.staffRoles&&l._fieldTs.staffRoles[n]),ct=num(c._fieldTs.staffRoles&&c._fieldTs.staffRoles[n]);out.staffRoles[n]=lt>ct?(l.staffRoles||{})[n]:(c.staffRoles||{})[n];out._fieldTs.staffRoles[n]=Math.max(lt,ct);});
   out._fieldTs.priceListV2=Math.max(num(l._fieldTs.priceListV2)||0,num(c._fieldTs.priceListV2)||0)||undefined;return out;
 }
-async function readRemote(){if(!sb)throw new Error('尚未连接云端');const {data,error}=await sb.from(TABLE).select('data,updated_at').eq('workspace_id',WS).maybeSingle();if(error)throw error;return{state:data&&data.data?data.data:null,version:data&&data.updated_at?data.updated_at:null,time:data&&data.updated_at?new Date(data.updated_at).getTime():0};}
+async function sbFetch(path,opts){
+  opts=opts||{};const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
+  try{
+    const res=await fetch(SB_URL+'/rest/v1/'+path,Object.assign({},opts,{signal:ctrl.signal,headers:Object.assign({apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},opts.headers||{})}));
+    if(!res.ok){let msg='';try{msg=await res.text();}catch(_){}const err=new Error('云端请求 '+res.status+(msg?'：'+msg.slice(0,160):''));err.status=res.status;throw err;}
+    if(res.status===204)return null;const txt=await res.text();return txt?JSON.parse(txt):null;
+  }catch(e){if(e.name==='AbortError')throw new Error('云端请求超时（网络不通或受限）');throw e;}finally{clearTimeout(timer);}
+}
+async function readRemote(){
+  if(!sb)throw new Error('尚未连接云端');
+  const rows=await sbFetch(`${TABLE}?select=data,updated_at&workspace_id=eq.${encodeURIComponent(WS)}&limit=1`);
+  const row=Array.isArray(rows)?rows[0]:rows;
+  return{state:row&&row.data?row.data:null,version:row&&row.updated_at?row.updated_at:null,time:row&&row.updated_at?new Date(row.updated_at).getTime():0};
+}
 async function writeRemote(state,version){
-  if(version){const {data,error}=await sb.from(TABLE).update({data:state}).eq('workspace_id',WS).eq('updated_at',version).select('updated_at').maybeSingle();if(error)throw error;if(!data)return null;return{version:data.updated_at,time:new Date(data.updated_at).getTime()};}
-  const {data,error}=await sb.from(TABLE).insert({workspace_id:WS,data:state}).select('updated_at').single();if(error){if(error.code==='23505')return null;throw error;}return{version:data.updated_at,time:new Date(data.updated_at).getTime()};
+  if(version){const rows=await sbFetch(`${TABLE}?workspace_id=eq.${encodeURIComponent(WS)}&updated_at=eq.${encodeURIComponent(version)}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:state})});const row=Array.isArray(rows)?rows[0]:rows;if(!row)return null;return{version:row.updated_at,time:new Date(row.updated_at).getTime()};}
+  try{const rows=await sbFetch(TABLE,{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({workspace_id:WS,data:state})});const row=Array.isArray(rows)?rows[0]:rows;return{version:row.updated_at,time:new Date(row.updated_at).getTime()};}catch(e){if(e.status===409||/23505|duplicate/i.test(e.message))return null;throw e;}
 }
 function queueSave(){if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(doSave,450);}
 async function doSave(){
-  if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}if(!sb||!firstSync){badge('off','本地已保存');return;}if(syncPromise){queueSave();return syncPromise;}
+  if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}if(!firstSync||!cloudOk){badge('off','本地已保存');return;}if(syncPromise){queueSave();return syncPromise;}
   syncPromise=(async()=>{saving=true;badge('syncing','同步中…');const revision=saveRevision;try{for(let attempt=0;attempt<4;attempt++){const remote=await readRemote(),candidate=mergeStates(S,remote.state),written=await writeRemote(candidate,remote.version);if(!written)continue;S=mergeStates(S,candidate);lastCloudVersion=written.version;lastCloudTime=written.time;lastSaveTs=written.version;saveLocal();badge('online','已同步');if(saveRevision!==revision)queueSave();return;}throw new Error('云端版本持续冲突，请稍后重试');}catch(e){console.error('保存失败',e);badge('error','同步失败');}finally{saving=false;}})();
   try{return await syncPromise;}finally{syncPromise=null;}
 }
 async function transact(mutator){
-  if(!sb||!firstSync||navigator.onLine===false)throw new Error('该资金/库存操作必须联网完成，请检查连接');if(syncPromise){await syncPromise;return transact(mutator);}
+  if(!firstSync||!cloudOk||navigator.onLine===false)throw new Error('该资金/库存操作必须联网完成，请检查连接');if(syncPromise){await syncPromise;return transact(mutator);}
   const run=(async()=>{saving=true;badge('syncing','安全提交中…');try{for(let attempt=0;attempt<4;attempt++){const remote=await readRemote(),base=mergeStates(S,remote.state);S=base;const candidate=clone(base);S=candidate;let result;try{result=mutator();}catch(e){S=base;saveLocal();throw e;}let written;try{written=await writeRemote(candidate,remote.version);}catch(e){S=base;saveLocal();throw e;}if(!written){S=base;saveLocal();continue;}S=mergeStates(S,candidate);lastCloudVersion=written.version;lastCloudTime=written.time;lastSaveTs=written.version;saveLocal();badge('online','已同步');return result;}throw new Error('云端版本冲突较多，本次未提交，请重试');}catch(e){badge('error',e.message||'提交失败');throw e;}finally{saving=false;}})();syncPromise=run;try{return await run;}finally{if(syncPromise===run)syncPromise=null;}
 }
-function subscribe(){if(!sb)return;sbChannel=sb.channel('pet-sync').on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'workspace_id=eq.'+WS},p=>{if(p.eventType==='DELETE')return;const nd=p.new&&p.new.data,cts=p.new&&p.new.updated_at;if(cts&&lastSaveTs===cts){lastSaveTs=null;return;}if(nd&&!isRemote&&!saving&&!saveTimer)applyRemote(nd,cts);}).subscribe();}
 let pendingRender=false;function flushPendingRender(){if(pendingRender){pendingRender=false;render();}}
-function refreshFromFocus(){if(!sb||!firstSync)return;readRemote().then(r=>{if(r&&r.state&&r.time>lastCloudTime)applyRemote(r.state,r.version);else render();}).catch(()=>{});}
+function refreshFromFocus(){if(!sb||!firstSync)return;readRemote().then(r=>{cloudOk=true;if(r&&r.state&&r.time>lastCloudTime)applyRemote(r.state,r.version);else render();lastSyncError='';if(document.getElementById('syncBadge').classList.contains('off'))badge('online','已连接');}).catch(e=>{cloudOk=false;lastSyncError=e.message||String(e);});}
 function applyRemote(d,version){if(!d||!d.params)return;isRemote=true;S=mergeStates(S,d);seedPriceList();saveLocal();lastCloudTime=version?new Date(version).getTime():Date.now();lastCloudVersion=version||lastCloudVersion;isRemote=false;const ae=document.activeElement,editing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modalOpen=!document.getElementById('bizModal').classList.contains('hidden');if(!editing&&!modalOpen)render();else pendingRender=true;badge('online','已同步');}
 async function startSync(){
-  if(typeof supabase==='undefined'){badge('off','离线模式');firstSync=true;return;}try{sb=supabase.createClient(SB_URL,SB_KEY);}catch(e){sb=null;badge('off','离线模式');firstSync=true;return;}
-  badge('syncing','连接中…');try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);seedPriceList();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;badge('online','已连接');render();subscribe();doSave();}catch(e){console.error('连接失败',e);firstSync=true;badge('off','离线模式，等待恢复');}
-  setInterval(async()=>{if(!sb||saving||saveTimer||isRemote)return;try{const remote=await readRemote();if(remote.state&&remote.time>lastCloudTime)applyRemote(remote.state,remote.version);}catch(e){}},30000);
+  sb=true;badge('syncing','连接中…');
+  try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);seedPriceList();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;cloudOk=true;lastSyncError='';badge('online','已连接');render();doSave();}
+  catch(e){console.error('连接失败',e);firstSync=true;cloudOk=false;lastSyncError=e.message||String(e);badge('off','离线模式，等待恢复');}
+  setInterval(async()=>{if(saving||saveTimer||isRemote)return;const wasOff=document.getElementById('syncBadge').classList.contains('off');try{const remote=await readRemote();cloudOk=true;if(remote.state&&remote.time>lastCloudTime){lastSyncError='';applyRemote(remote.state,remote.version);}else if(wasOff){lastSyncError='';badge('online','已连接');}}catch(e){cloudOk=false;lastSyncError=e.message||String(e);if(wasOff)badge('off','离线模式，等待恢复');}},30000);
 }
 
 /* ===== 启动 ===== */
