@@ -361,6 +361,7 @@ const WS='ajie-pet',TABLE='workbench_data',LKEY='pet_calc_v2',SCHEMA_VERSION=2;
 let sb=null,cloudOk=false,lastSyncError='',lastCloudTime=0,lastCloudVersion=null,lastSaveTs=null,isRemote=false,saveTimer=null,saving=false,firstSync=false,saveRevision=0;
 
 /* ===== 默认数据与幂等迁移 ===== */
+const LEDGER_START='2026-12';
 const BASE_MONTHS=['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11'];
 const DEFAULT_STAFF=['妹妹','洗护师'];
 const PAY_METHODS=['微信','支付宝','现金','银行卡','美团/团购','其他'];
@@ -454,7 +455,7 @@ function dateTimeText(v){if(!v)return '—';const d=new Date(v);return isNaN(d)?
 function liveFlows(){return S.flows.filter(f=>!f._del);}
 function active(k){return(S[k]||[]).filter(x=>!x._del);}
 function byId(k,id){return active(k).find(x=>x.id===id);}
-function allMonths(){const s=new Set(BASE_MONTHS);liveFlows().forEach(f=>{const m=monthOf(f.date);if(m)s.add(m);});Object.keys(S.ledger||{}).forEach(m=>s.add(m));active('orders').forEach(o=>{const m=monthOf(o.date);if(m)s.add(m);});return [...s].sort();}
+function allMonths(){const s=new Set(BASE_MONTHS);liveFlows().forEach(f=>{const m=monthOf(f.date);if(m)s.add(m);});Object.keys(S.ledger||{}).forEach(m=>s.add(m));active('orders').forEach(o=>{const m=monthOf(o.date);if(m)s.add(m);});return [...s].filter(m=>m>=LEDGER_START).sort();}
 function emptyBox(text){return `<div class="empty"><div class="empty-pets" aria-hidden="true"><svg class="dog" viewBox="0 0 120 120"><use href="#pet-dog"/></svg><svg class="cat" viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div>${esc(text)}</div>`;}
 function toast(msg){const box=document.getElementById('toastBox');box.innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>box.innerHTML='',2800);}
 function openBizModal(title,body,wide=false){const c=document.getElementById('bizModalCard');c.style.maxWidth=wide?'860px':'680px';c.innerHTML=`<div class="flex items-center gap-3 mb-4"><div class="text-lg font-bold flex-1">${esc(title)}</div><button class="del" onclick="closeBizModal()" aria-label="关闭">✕</button></div>${body}`;document.getElementById('bizModal').classList.remove('hidden');}
