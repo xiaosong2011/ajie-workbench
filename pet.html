@@ -306,7 +306,7 @@
         </div>
         <div class="card p-4 sm:p-5 anim" style="animation-delay:.15s">
           <div class="font-bold mb-2">👥 员工名单（记录人）</div>
-          <div class="note mb-2">员工在「每日流水」的记录人一栏选自己的名字，名单自动同步给所有员工。</div>
+          <div class="note mb-2">员工在「每日流水」的记录人一栏选自己的名字；可设置职位和底薪，名单自动同步给所有员工。</div>
           <div id="staffListBox"></div>
           <div class="flex gap-2 mt-2">
             <input id="staffInput" class="cell" style="border:1px solid var(--line);background:#fff;text-align:left;padding:8px" placeholder="输入员工名字" onkeydown="if(event.key==='Enter')addStaff()">
@@ -1226,8 +1226,8 @@ function addFixedItem(){S.params.fixedCustom=S.params.fixedCustom||[];S.params.f
 function updateFixedItem(i,k,v){const a=S.params.fixedCustom||[];if(!a[i])return;a[i][k]=(k==='amount')?num(v):v;S._fieldTs.params.fixedCustom=nowTs();changed();const t=document.getElementById('fixedTotal');if(t)t.textContent=fmt(fixedTotal());}
 async function delFixedItem(i){if(!await confirmDel('确定删除这个固定成本项目吗？','历史月份台账不受影响。'))return;S.params.fixedCustom=(S.params.fixedCustom||[]).filter((_,x)=>x!==i);S._fieldTs.params.fixedCustom=nowTs();changed();renderParams();}
 const STAFF_ROLES=['老板','店长','洗护师','美容师','前台','助理','其他'];
-function renderStaff(){const box=document.getElementById('staffListBox');if(!box)return;box.innerHTML=(S.staffList||[]).map((n,i)=>{const role=(S.staffRoles&&S.staffRoles[n])||'';return `<div class="flex items-center gap-2 py-1" style="border-bottom:1px dashed var(--line)"><span class="flex-1">${esc(n)}</span><select class="cell" style="max-width:110px" onchange="setStaffRoleValue(decodeURIComponent('${encodeURIComponent(n)}'),this.value)">${opts(STAFF_ROLES,role,'未设置职位')}</select><button class="del" title="删除" onclick="delStaff(${i})">✕</button></div>`;}).join('')||'<div class="note">暂无员工，请在下方添加</div>';}
-function setStaffRoleValue(n,v){S.staffRoles=S.staffRoles||{};S._fieldTs.staffRoles=S._fieldTs.staffRoles||{};S.staffRoles[n]=v||'';S._fieldTs.staffRoles[n]=nowTs();changed();toast('职位已保存');}
+function renderStaff(){const box=document.getElementById('staffListBox');if(!box)return;box.innerHTML=(S.staffList||[]).map((n,i)=>{const role=(S.staffRoles&&S.staffRoles[n])||'',enc=encodeURIComponent(n),sal=S.staffSalaries&&S.staffSalaries[n]!=null?S.staffSalaries[n]:'';const salInput=role==='美容师'?`<input class="cell num" style="max-width:118px" type="number" disabled placeholder="美容师无底薪">`:`<input class="cell num" style="max-width:118px" type="number" min="0" step="1" value="${esc(sal)}" placeholder="底薪(元)" onchange="setStaffSalary(decodeURIComponent('${enc}'),this.value)">`;return `<div class="flex items-center gap-2 py-1 flex-wrap" style="border-bottom:1px dashed var(--line)"><span class="flex-1">${esc(n)}</span><select class="cell" style="max-width:110px" onchange="setStaffRoleValue(decodeURIComponent('${enc}'),this.value)">${opts(STAFF_ROLES,role,'未设置职位')}</select>${salInput}<button class="del" title="删除" onclick="delStaff(${i})">✕</button></div>`;}).join('')||'<div class="note">暂无员工，请在下方添加</div>';}
+function setStaffRoleValue(n,v){S.staffRoles=S.staffRoles||{};S._fieldTs.staffRoles=S._fieldTs.staffRoles||{};S.staffRoles[n]=v||'';S._fieldTs.staffRoles[n]=nowTs();changed();renderStaff();toast('职位已保存');}
 function addStaff(){const i=document.getElementById('staffInput'),v=i.value.trim();if(!v)return;if(!(S.staffList||[]).includes(v)){S.staffList=(S.staffList||[]).concat(v);S._fieldTs.staffList=nowTs();changed();}i.value='';renderStaff();}
 async function delStaff(i){if(!await confirmDel('确定要删除这位员工吗？','历史流水里的记录人姓名仍会保留显示。'))return;S.staffList=(S.staffList||[]).filter((_,idx)=>idx!==i);S._fieldTs.staffList=nowTs();changed();renderStaff();}
 function up(k,v,isP){S.params[k]=isP?num(v)/100:v;S._fieldTs.params[k]=nowTs();changed();document.getElementById('fixedTotal').textContent=fmt(fixedTotal());ratioWarn();}
