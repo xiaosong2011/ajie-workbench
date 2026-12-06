@@ -610,6 +610,33 @@ function newOrder(appointmentId,customerId){const a=appointmentId?byId('appointm
 function posTotal(){return posDraft?money(Math.max(0,orderGross({items:posDraft.items})-num(posDraft.discount))):0;}
 function paymentValue(p){if(p.method==='次卡'){const c=byId('memberCards',p.cardId);return c?money(cardUnit(c)*num(p.uses)):0;}return money(Math.abs(num(p.amount)));}
 function paymentSigned(p,kind){const v=paymentValue(p);return kind==='refund'?-v:v;}
+/* ===== 今日公共统计：员工洗护量 + 支付方式柱状图 ===== */
+function washStats(orders){
+  const isWashItem=i=>{
+    if(i.kind==='product')return false;
+    if(i.category==='洗护'||i.category==='美容')return true;
+    if(i.category==='其他服务'||i.category==='寄养')return false;
+    return /洗护|SPA|精洗|药浴|清洗|美容/.test(i.name||'');
+  };
+  const byStaff={};
+  orders.forEach(o=>(o.items||[]).forEach(i=>{if(!isWashItem(i)||!i.staff)return;byStaff[i.staff]=(byStaff[i.staff]||0)+num(i.qty);}));
+  const rows=Object.entries(byStaff).sort((a,b)=>b[1]-a[1]);
+  return {rows,total:rows.reduce((a,x)=>a+x[1],0)};
+}
+const PAY_COLORS={'微信':'#07c160','支付宝':'#1677ff','现金':'#8c8c8c','银行卡':'#722ed1','美团/团购':'#ffb300','余额':'#13c2c2','次卡':'#fa8c16','其他':'#bfbfbf'};
+function payBarsHtml(date){
+  const byMethod={};
+  active('orders').forEach(o=>{if(o.date!==date)return;const sign=o.kind==='refund'?-1:1;(o.payments||[]).forEach(p=>{const m=p.method||'其他';byMethod[m]=(byMethod[m]||0)+sign*paymentValue(p);});});
+  const methods=Object.keys(byMethod).filter(m=>byMethod[m]!==0).sort((a,b)=>byMethod[b]-byMethod[a]);
+  if(!methods.length)return '<div class="note py-6 text-center">完成收款订单后自动统计各支付方式金额</div>';
+  const max=Math.max(1,...methods.map(m=>Math.abs(byMethod[m])));
+  const bars=methods.map(m=>{
+    const v=byMethod[m],h=Math.max(6,Math.round(Math.abs(v)/max*130)),col=PAY_COLORS[m]||'#bfbfbf',neg=v<0;
+    return `<div style="display:flex;flex-direction:column;align-items:center;min-width:46px"><div class="money" style="font-size:12px;margin-bottom:4px;color:${neg?'var(--bad)':'var(--ink-1)'}">${neg?'-':''}${fmt(Math.abs(v))}</div><div style="width:30px;height:${h}px;background:${neg?'#f0f0f0':col};border-radius:6px 6px 0 0;${neg?'border:1px dashed var(--bad)':''}"></div><div class="note" style="font-size:12px;margin-top:5px;white-space:nowrap">${esc(m)}</div></div>`;
+  }).join('');
+  const total=methods.reduce((a,m)=>a+byMethod[m],0);
+  return `<div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:8px 0 4px">${bars}</div><div class="note mt-1">今日收款合计 <b class="money" style="color:var(--ink-1)">¥${fmt(total)}</b>（退款已按原支付方式冲减）</div>`;
+}
 function renderPosModal(){
   if(!posDraft)return;const d=posDraft,pets=active('pets').filter(p=>!d.customerId||p.customerId===d.customerId),total=posTotal();
   const items=d.items.map((it,i)=>`<tr><td class="l"><b>${esc(it.name)}</b><small class="note block">${it.kind==='product'?'商品':esc(it.category||'服务')}</small></td><td><input class="cell num" type="number" min="0.01" step="0.01" value="${esc(it.qty)}" oninput="updatePosItem(${i},'qty',this.value)"></td><td><input class="cell num" type="number" min="0" step="0.01" value="${esc(it.price)}" oninput="updatePosItem(${i},'price',this.value);updatePosTotals()"></td><td><select class="cell" onchange="updatePosItem(${i},'staff',this.value)">${opts(S.staffList,it.staff,'选员工')}</select></td><td class="money">${fmt(money(num(it.qty)*num(it.price)))}</td><td><button type="button" class="del" onclick="removePosItem(${i})">✕</button></td></tr>`).join('');
@@ -652,16 +679,14 @@ function renderToday(){
   const today=localDate(),aps=active('appointments').filter(a=>(a.start||'').slice(0,10)===today).sort((a,b)=>a.start.localeCompare(b.start));
   const done=aps.filter(a=>a.status==='已完成').length,relevant=aps.filter(a=>a.status!=='已取消').length,care=dueCare(),low=lowStock();
   const todayOrders=active('orders').filter(o=>o.date===today&&o.kind!=='refund'&&o.status==='已完成');
-  const isWashItem=i=>i.kind!=='product'&&(i.category==='洗护'||i.category==='美容'||/洗护|SPA|精洗|基础|药浴|清洗|美容/.test(i.name||''));
-  const washByStaff={};todayOrders.forEach(o=>(o.items||[]).forEach(i=>{if(!isWashItem(i)||!i.staff)return;washByStaff[i.staff]=(washByStaff[i.staff]||0)+num(i.qty);}));
-  const staffWashRows=Object.entries(washByStaff).sort((a,b)=>b[1]-a[1]),totalWash=staffWashRows.reduce((a,x)=>a+x[1],0);
+  const ws=washStats(todayOrders),staffWashRows=ws.rows,totalWash=ws.total;
   const apHtml=aps.length?aps.map(a=>`<div class="biz-item"><div class="flex gap-2 items-start"><div class="flex-1"><b>${esc(a.service||'到店服务')}</b><div class="note mt-1">${dateTimeText(a.start)}–${dateTimeText(a.end).slice(-5)} · ${esc(customerName(a.customerId))} / ${esc(petName(a.petId))}</div><div class="note">员工：${esc(a.staff||'未分配')}</div></div><span class="status ${a.status==='已完成'?'ok':a.status==='已取消'?'bad':'warn'}">${esc(a.status)}</span></div>${appointmentActions(a)}</div>`).join(''):emptyBox('今天还没有预约，可从“预约排班”新建');
   document.getElementById('todayBody').innerHTML=`
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">${kpiCard('今日营收',revenueOn(today),'money','var(--brand1)','¥')}${kpiCard('今日预约',aps.length,'int','var(--brand2)','约')}${kpiCard('预约完成率',relevant?done/relevant:'','pct','var(--auto)','✓')}${kpiCard('今日洗护单数',totalWash,'int','var(--brand1)','洗')}${kpiCard('30天内护理提醒',care.length,'int',care.length?'var(--amber)':'var(--good)','♡')}</div>
     <div class="card p-3 mb-4 anim" style="background:linear-gradient(135deg,#e9f7f3,#eaf1ff);border:1px solid var(--line)"><div class="flex items-center gap-2"><span style="font-size:18px">🐾</span><span class="text-sm" style="color:var(--ink-2)">${esc(todayMotivation)}</span></div></div>
     <div class="card p-4 mb-4 anim"><div class="toolbar mb-0"><div class="font-bold flex-1">快速开始</div><button class="btn btn-accent" onclick="newOrder()">开单收银</button><button class="btn" onclick="openAppointmentForm()">新建预约</button><button class="btn" onclick="openCustomerForm()">新增客户</button><button class="btn" onclick="addFlow()">快速记一笔</button></div></div>
     <div class="grid lg:grid-cols-2 gap-4"><div class="card p-4 anim"><div class="font-bold mb-3">今日预约与待完成服务</div><div class="space-y-3">${apHtml}</div></div>
-    <div class="space-y-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日员工洗护量</div>${staffWashRows.length?staffWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计</div>'}</div><div class="card p-4 anim"><div class="font-bold mb-2">疫苗 / 驱虫 / 洗护提醒</div>${care.length?care.slice(0,8).map(e=>`<div class="metric-line"><span>${esc(petName(e.petId))} · ${esc(e.type)}<small class="note block">客户：${esc(customerName((byId('pets',e.petId)||{}).customerId))}</small></span><b style="color:${e.nextDate<today?'var(--bad)':'var(--ink-2)'}">${esc(e.nextDate)}${e.nextDate<today?'（已逾期）':''}</b></div>`).join(''):'<div class="note">近30天暂无到期护理</div>'}</div>
+    <div class="space-y-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日员工洗护量</div>${staffWashRows.length?staffWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计（按洗护/美容类项目 + 操作员工）</div>'}</div><div class="card p-4 anim"><div class="font-bold mb-2">今日收款 · 支付方式</div>${payBarsHtml(today)}</div><div class="card p-4 anim"><div class="font-bold mb-2">疫苗 / 驱虫 / 洗护提醒</div>${care.length?care.slice(0,8).map(e=>`<div class="metric-line"><span>${esc(petName(e.petId))} · ${esc(e.type)}<small class="note block">客户：${esc(customerName((byId('pets',e.petId)||{}).customerId))}</small></span><b style="color:${e.nextDate<today?'var(--bad)':'var(--ink-2)'}">${esc(e.nextDate)}${e.nextDate<today?'（已逾期）':''}</b></div>`).join(''):'<div class="note">近30天暂无到期护理</div>'}</div>
     <div class="card p-4 anim"><div class="font-bold mb-2">库存预警</div>${low.length?low.map(p=>`<div class="metric-line"><span>${esc(p.name)}</span><b style="color:var(--bad)">余 ${fmt1(stockQty(p.id))} / 下限 ${fmt1(p.minStock)}</b></div>`).join(''):'<div class="note">暂无低库存商品</div>'}</div></div></div>`;
   animateCu(document.getElementById('todayBody'));
 }
@@ -727,6 +752,8 @@ function renderOverview(){
   const today=localDate(),todayAps=active('appointments').filter(a=>(a.start||'').slice(0,10)===today&&a.status!=='已取消'),hotMap={};
   active('orders').forEach(o=>(o.items||[]).filter(i=>i.kind!=='product').forEach(i=>hotMap[i.name]=money((hotMap[i.name]||0)+orderLineNet(o,i))));
   const hot=Object.entries(hotMap).sort((a,b)=>b[1]-a[1]).slice(0,5),low=lowStock();
+  const ovTodayOrders=active('orders').filter(o=>o.date===today&&o.kind!=='refund'&&o.status==='已完成');
+  const ovWs=washStats(ovTodayOrders),ovWashRows=ovWs.rows,ovTotalWash=ovWs.total,ovPayBars=payBarsHtml(today);
   document.getElementById('ovBody').innerHTML=`
     <div class="hero ${heroCls} mb-4 anim">
       <div class="flex items-center justify-between flex-wrap gap-3" style="position:relative;z-index:1">
@@ -749,6 +776,10 @@ function renderOverview(){
       ${kpi(latest?latest.m+' 净利润':'本月净利润',latest?latest.net:'NaN','signed',latest?(latest.net>=0?'var(--good)':'var(--bad)'):'var(--ink-1)','净')}
       ${kpi('月保本营收',be.beMonth===''?'NaN':be.beMonth,'money','var(--brand2)','保')}
       ${kpi('亏损月份',act.length?lossMonths.length:'NaN','int',lossMonths.length?'var(--bad)':'var(--good)','!')}
+    </div>
+    <div class="grid lg:grid-cols-2 gap-4 mb-4">
+      <div class="card p-4 anim"><div class="toolbar mb-2"><div class="font-bold">今日员工洗护量</div><span class="note">共 ${fmt1(ovTotalWash)} 只</span></div>${ovWashRows.length?ovWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计（按洗护/美容类项目 + 操作员工）</div>'}</div>
+      <div class="card p-4 anim"><div class="font-bold mb-2">今日收款 · 支付方式</div>${ovPayBars}</div>
     </div>
     <div class="grid lg:grid-cols-3 gap-4 mb-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日经营</div><div class="metric-line"><span>今日营收</span><b>¥${fmt(revenueOn(today))}</b></div><div class="metric-line"><span>预约完成</span><b>${todayAps.filter(a=>a.status==='已完成').length} / ${todayAps.length}</b></div><div class="metric-line"><span>会员预收（充值＋售卡）</span><b>¥${fmt(prepaidOn(today))}</b></div></div>
     <div class="card p-4 anim"><div class="font-bold mb-2">热销服务</div>${hot.length?hot.map(([name,value])=>`<div class="metric-line"><span>${esc(name)}</span><b>¥${fmt(value)}</b></div>`).join(''):'<div class="note">完成服务订单后自动统计</div>'}</div>
