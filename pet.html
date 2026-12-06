@@ -285,6 +285,7 @@
           <tbody id="paramFixed"></tbody>
           <tfoot><tr class="totrow"><td class="l">固定成本合计/月</td><td></td><td class="auto" id="fixedTotal">0</td></tr></tfoot>
         </table></div>
+        <div class="flex items-center gap-2 mt-3"><span class="note flex-1">可添加自定义固定成本项目，自动计入合计与保本测算</span><button type="button" class="btn sm" onclick="addFixedItem()">＋ 添加项目</button></div>
       </div>
       <div class="space-y-4">
         <div class="card p-4 sm:p-5 anim" style="animation-delay:.05s">
@@ -376,7 +377,7 @@ const nowTs=()=>Date.now();
 function makeRec(o={}){return Object.assign({id:uid(),_ts:nowTs(),_del:false},o);}
 function blankLedger(){return{board:0,matWash:0,matBoard:0,matOther:0};}
 function defaultLedger(){const o={};BASE_MONTHS.forEach(m=>o[m]=blankLedger());return o;}
-function defaultParams(){return{rent:1800,water:1200,salaryMM:4000,salaryStaff:4000,otherFixed:300,priceSmall:55,priceLarge:120,priceBoard:80,priceGoods:60,ratioWash:.85,ratioBoard:0,ratioGoods:.15,days:30};}
+function defaultParams(){return{rent:1800,water:1200,salaryMM:4000,salaryStaff:4000,otherFixed:300,fixedCustom:[],priceSmall:55,priceLarge:120,priceBoard:80,priceGoods:60,ratioWash:.85,ratioBoard:0,ratioGoods:.15,days:30};}
 /* ===== 门店价格表：展示页与服务目录共用同一份数据 ===== */
 const PRICE_DATA=[
  {kind:'table',id:'dogGroom',title:'🐶 狗狗美容洗护',firstCol:'体重(kg)',wide:true,cols:['基础洗护','精致洗护','剃毛','美容剃剪','美容精剪'],rate:.1,catFor:ci=>ci<2?'洗护':'美容',name:(c,t)=>'狗狗'+c+'·'+t+'kg',
@@ -509,7 +510,7 @@ function animateCu(root){if(!root)return;if(matchMedia('(prefers-reduced-motion:
     (function step(t){const p=Math.min(1,(t-st)/dur),e=1-Math.pow(1-p,3);el.textContent=fmtCf(to*e,cf);if(p<1)requestAnimationFrame(step);else el.textContent=fmtCf(to,cf);})(st);});}
 
 /* ===== 账务、库存与经营计算引擎 ===== */
-function fixedTotal(){const p=S.params;return num(p.rent)+num(p.water)+num(p.salaryMM)+num(p.salaryStaff)+num(p.otherFixed);}
+function fixedTotal(){const p=S.params;return num(p.rent)+num(p.water)+num(p.salaryMM)+num(p.salaryStaff)+num(p.otherFixed)+sumBy(p.fixedCustom||[],x=>num(x.amount));}
 function stockQty(productId){return sumBy(active('stockMoves').filter(x=>x.productId===productId),x=>x.delta);}
 function memberBalance(customerId){return sumBy(active('memberTxns').filter(x=>x.customerId===customerId),x=>x.balanceDelta||0);}
 function memberPoints(customerId){return sumBy(active('memberTxns').filter(x=>x.customerId===customerId),x=>x.points||0);}
@@ -545,7 +546,7 @@ function ledgerRow(m){
 }
 function weightedMargin(rows){const revenue=sumBy(rows,r=>r.total),gross=sumBy(rows,r=>r.gross);return revenue?gross/revenue:'';}
 function avgMargin(){if(S.manualMargin!==''&&!isNaN(parseFloat(S.manualMargin)))return num(S.manualMargin)/100;return weightedMargin(allMonths().map(ledgerRow).filter(r=>r.total!==0));}
-function breakeven(){const p=S.params,ft=fixedTotal(),am=avgMargin(),beMonth=(am===''||am<=0)?'':ft/am,days=num(p.days)||30;return{ft,am,beMonth,daily:beMonth===''?'':beMonth/days,wash:beMonth===''?'':beMonth*num(p.ratioWash)/(num(p.priceSmall)||1)/days,board:beMonth===''?'':beMonth*num(p.ratioBoard)/(num(p.priceBoard)||1)/days,goods:beMonth===''?'':beMonth*num(p.ratioGoods)/(num(p.priceGoods)||1)/days};}
+function breakeven(){const p=S.params,pa=priceTableAvg(),ft=fixedTotal(),am=avgMargin(),beMonth=(am===''||am<=0)?'':ft/am,days=num(p.days)||30;return{ft,am,beMonth,daily:beMonth===''?'':beMonth/days,wash:beMonth===''?'':beMonth*num(p.ratioWash)/(num(pa.priceSmall)||1)/days,board:beMonth===''?'':beMonth*num(p.ratioBoard)/(num(pa.priceBoard)||1)/days,goods:beMonth===''?'':beMonth*num(p.ratioGoods)/(num(p.priceGoods)||1)/days};}
 function flowsOn(date){return liveFlows().filter(f=>f.date===date).slice().sort((a,b)=>(b._ts||0)-(a._ts||0));}
 function flowTotals(list){const t={wash:0,goods:0,board:0,pickup:0,material:0};list.forEach(f=>{t.wash=money(t.wash+num(f.wash));t.goods=money(t.goods+num(f.goods));t.board=money(t.board+num(f.board));t.pickup=money(t.pickup+num(f.pickup));t.material=money(t.material+num(f.material));});t.total=money(t.wash+t.goods+t.board+t.pickup);return t;}
 function revenueOn(date){return flowTotals(flowsOn(date)).total;}
@@ -1201,13 +1202,23 @@ const RATIO=[['ratioWash','洗护营收占比','无寄养时寄养填0',1],['rat
 function renderParams(){
   const mk=(arr,isR)=>arr.map(([k,label,desc,pc])=>{const disp=isR&&pc?Math.round(num(S.params[k])*100):S.params[k];
     return `<tr><td class="l">${label}</td><td class="l note">${desc}</td><td class="edit"><input class="cell num" type="number" value="${esc(disp)}" oninput="up('${k}',this.value,${isR&&pc?1:0})"></td></tr>`;}).join('');
-  document.getElementById('paramFixed').innerHTML=mk(FIXED,false);
-  document.getElementById('paramPrice').innerHTML=mk(PRICE,false);
+  const custom=(S.params.fixedCustom||[]).map((x,i)=>`<tr><td class="l"><div class="flex items-center gap-2"><input class="cell" style="max-width:150px" value="${esc(x.name||'')}" placeholder="项目名称" oninput="updateFixedItem(${i},'name',this.value)"><button type="button" class="del" onclick="delFixedItem(${i})">✕</button></div></td><td class="l note">自定义</td><td class="edit"><input class="cell num" type="number" value="${esc(x.amount||0)}" oninput="updateFixedItem(${i},'amount',this.value)"></td></tr>`).join('');
+  document.getElementById('paramFixed').innerHTML=mk(FIXED,false)+custom;
+  const pa=priceTableAvg();
+  document.getElementById('paramPrice').innerHTML=PRICE.map(([k,label,desc])=>{
+    if(k!=='priceGoods'){const v=k==='priceSmall'?pa.priceSmall:(k==='priceLarge'?pa.priceLarge:pa.priceBoard);return `<tr><td class="l">${label}</td><td class="l note">${desc}</td><td class="auto">¥${fmt(v)}<small class="note block">价目表自动</small></td></tr>`;}
+    return `<tr><td class="l">${label}</td><td class="l note">${desc}</td><td class="edit"><input class="cell num" type="number" value="${esc(S.params[k])}" oninput="up('${k}',this.value,0)"></td></tr>`;
+  }).join('');
   document.getElementById('paramRatio').innerHTML=mk(RATIO,true);
   const motiTa=document.getElementById('motiTa');if(motiTa&&motiTa!==document.activeElement)motiTa.value=getMotivations().join('\n');
   document.getElementById('fixedTotal').textContent=fmt(fixedTotal());ratioWarn();renderStaff();
 }
-function renderStaff(){const box=document.getElementById('staffListBox');if(!box)return;box.innerHTML=(S.staffList||[]).map((n,i)=>`<div class="flex items-center gap-2 py-1" style="border-bottom:1px dashed var(--line)"><span class="flex-1">${esc(n)}</span><button class="del" title="删除" onclick="delStaff(${i})">✕</button></div>`).join('')||'<div class="note">暂无员工，请在下方添加</div>';}
+function addFixedItem(){S.params.fixedCustom=S.params.fixedCustom||[];S.params.fixedCustom.push({id:uid(),name:'',amount:0});S._fieldTs.params.fixedCustom=nowTs();changed();renderParams();}
+function updateFixedItem(i,k,v){const a=S.params.fixedCustom||[];if(!a[i])return;a[i][k]=(k==='amount')?num(v):v;S._fieldTs.params.fixedCustom=nowTs();changed();const t=document.getElementById('fixedTotal');if(t)t.textContent=fmt(fixedTotal());}
+async function delFixedItem(i){if(!await confirmDel('确定删除这个固定成本项目吗？','历史月份台账不受影响。'))return;S.params.fixedCustom=(S.params.fixedCustom||[]).filter((_,x)=>x!==i);S._fieldTs.params.fixedCustom=nowTs();changed();renderParams();}
+const STAFF_ROLES=['老板','店长','洗护师','美容师','前台','助理','其他'];
+function renderStaff(){const box=document.getElementById('staffListBox');if(!box)return;box.innerHTML=(S.staffList||[]).map((n,i)=>{const role=(S.staffRoles&&S.staffRoles[n])||'';return `<div class="flex items-center gap-2 py-1" style="border-bottom:1px dashed var(--line)"><span class="flex-1">${esc(n)}</span><select class="cell" style="max-width:110px" onchange="setStaffRoleValue(decodeURIComponent('${encodeURIComponent(n)}'),this.value)">${opts(STAFF_ROLES,role,'未设置职位')}</select><button class="del" title="删除" onclick="delStaff(${i})">✕</button></div>`;}).join('')||'<div class="note">暂无员工，请在下方添加</div>';}
+function setStaffRoleValue(n,v){S.staffRoles=S.staffRoles||{};S._fieldTs.staffRoles=S._fieldTs.staffRoles||{};S.staffRoles[n]=v||'';S._fieldTs.staffRoles[n]=nowTs();changed();toast('职位已保存');}
 function addStaff(){const i=document.getElementById('staffInput'),v=i.value.trim();if(!v)return;if(!(S.staffList||[]).includes(v)){S.staffList=(S.staffList||[]).concat(v);S._fieldTs.staffList=nowTs();changed();}i.value='';renderStaff();}
 async function delStaff(i){if(!await confirmDel('确定要删除这位员工吗？','历史流水里的记录人姓名仍会保留显示。'))return;S.staffList=(S.staffList||[]).filter((_,idx)=>idx!==i);S._fieldTs.staffList=nowTs();changed();renderStaff();}
 function up(k,v,isP){S.params[k]=isP?num(v)/100:v;S._fieldTs.params[k]=nowTs();changed();document.getElementById('fixedTotal').textContent=fmt(fixedTotal());ratioWarn();}
