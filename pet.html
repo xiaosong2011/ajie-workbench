@@ -203,11 +203,12 @@
         <div class="font-bold text-base flex items-center gap-2"><svg class="section-pet" aria-hidden="true" viewBox="0 0 120 120"><use href="#pet-cat"/></svg><span>每日流水</span></div>
         <button class="btn btn-accent ml-auto" onclick="addFlow()">＋ 记一笔</button>
       </div>
-      <div class="note mb-3">照着每格的提示填写即可，填完自动保存并同步给老板。<span id="flowBossHint"></span></div>
+      <div class="note mb-3">照着每格的提示填写即可，填完自动保存并同步给老板。在「客户/宠物」里输入宠物名会自动弹出可选项，也可直接手输；选中后会自动带出电话和体重。<span id="flowBossHint"></span></div>
+      <datalist id="petNamesList"></datalist>
       <div class="tbl-scroll" style="max-height:72vh"><table>
         <thead><tr>
           <th style="min-width:118px">日期</th><th class="boss" style="min-width:72px">月份</th>
-          <th class="l" style="min-width:100px">客户/宠物</th><th class="l" style="min-width:96px">服务项目</th>
+          <th class="l" style="min-width:100px">客户/宠物</th><th style="min-width:96px">电话</th><th style="min-width:72px">体重(kg)</th><th class="l" style="min-width:96px">服务项目</th>
           <th style="min-width:80px">洗护收入</th><th style="min-width:80px">寄养收入</th><th style="min-width:80px">用品收入</th>
           <th style="min-width:86px">收款方式</th><th class="boss" style="min-width:80px">耗材支出</th>
           <th style="min-width:82px">记录人</th><th class="l" style="min-width:90px">备注</th>
@@ -317,6 +318,9 @@
 <div class="modal-mask hidden" id="bizModal" onclick="if(event.target===this)closeBizModal()">
   <div class="card modal-card biz-modal p-5 w-full" id="bizModalCard"></div>
 </div>
+<div class="modal-mask hidden" id="confirmModal" onclick="if(event.target===this)resolveConfirm(false)">
+  <div class="card modal-card biz-modal p-5 w-full" id="confirmModalCard" style="max-width:380px"></div>
+</div>
 <div id="toastBox"></div>
 
 <script>
@@ -378,6 +382,11 @@ function openBizModal(title,body,wide=false){const c=document.getElementById('bi
 function closeBizModal(){document.getElementById('bizModal').classList.add('hidden');document.getElementById('bizModalCard').innerHTML='';posDraft=null;}
 function fd(name){const f=document.getElementById('bizForm');return f?String(new FormData(f).get(name)||'').trim():'';}
 function modalFooter(ok='保存',fn=''){return `<div class="flex gap-2 mt-5"><button type="button" class="btn btn-accent flex-1 justify-center" ${fn?`onclick="${fn}"`:''}>${esc(ok)}</button><button type="button" class="btn" onclick="closeBizModal()">取消</button></div>`;}
+/* ===== 温馨删除确认 ===== */
+let _confirmResolve=null;
+function confirmDel(msg,detail=''){return new Promise(resolve=>{_confirmResolve=resolve;document.getElementById('confirmModalCard').innerHTML=`<div style="text-align:center"><div style="width:54px;height:54px;margin:0 auto 10px;border-radius:50%;background:var(--good-soft);display:flex;align-items:center;justify-content:center;color:var(--good)"><svg width="30" height="30" viewBox="0 0 64 64"><use href="#pet-paw"/></svg></div><div style="font-size:17px;font-weight:800;color:var(--ink-1);margin-bottom:6px">温馨提示</div><div style="color:var(--ink-2);font-size:14px;line-height:1.6">${esc(msg)}</div>${detail?`<div class="note mt-2" style="font-size:12.5px">${esc(detail)}</div>`:''}<div class="flex gap-2 mt-5"><button class="btn flex-1 justify-center" onclick="resolveConfirm(false)">取消</button><button class="btn flex-1 justify-center" style="background:linear-gradient(135deg,#f08a69,#ef5b5b);color:#fff;border:0;box-shadow:0 6px 16px rgba(239,91,91,.22)" onclick="resolveConfirm(true)">确认删除</button></div></div>`;document.getElementById('confirmModal').classList.remove('hidden');});}
+function resolveConfirm(v){const m=document.getElementById('confirmModal');m.classList.add('hidden');const r=_confirmResolve;_confirmResolve=null;if(r)r(v);}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('confirmModal').classList.contains('hidden'))resolveConfirm(false);});
 function opts(list,cur,ph){const all=[...new Set([...(list||[]),...(cur&&!(list||[]).includes(cur)?[cur]:[])])];return (ph?`<option value="">${ph}</option>`:'')+all.map(o=>`<option value="${esc(o)}" ${o===cur?'selected':''}>${esc(o)}</option>`).join('');}
 function customerName(id){const c=byId('customers',id);return c?c.name:'散客';}
 function petName(id){const p=byId('pets',id);return p?p.name:'未指定宠物';}
@@ -468,7 +477,7 @@ function csvText(rows){return '\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'
 function exportCSV(type){
   let rows=[],name=type;
   if(type==='orders'){rows=[['订单号','日期','类型','状态','客户','宠物','项目','数量','单价','成本','员工','订单实收','优惠','支付方式']];active('orders').forEach(o=>(o.items||[]).forEach(i=>rows.push([o.orderNo,o.date,o.kind==='refund'?'退款':'销售',o.status,customerName(o.customerId),petName(o.petId),i.name,i.qty,i.price,i.cost,i.staff,o.total,o.discount,o.payments.map(p=>p.method+':'+p.amount).join('+')])));}
-  else if(type==='flows'){rows=[['日期','客户/宠物','项目','洗护收入','寄养收入','用品收入','耗材','收款方式','记录人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.service,f.wash,f.board||0,f.goods,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
+  else if(type==='flows'){rows=[['日期','客户/宠物','电话','体重(kg)','项目','洗护收入','寄养收入','用品收入','耗材','收款方式','记录人','关联订单ID','备注']];liveFlows().forEach(f=>rows.push([f.date,f.customer,f.phone||'',f.weight||'',f.service,f.wash,f.board||0,f.goods,f.material,f.pay,f.recorder,f.sourceOrderId||'',f.note]));}
   else if(type==='members'){rows=[['日期','客户','业务','收款/确认额','余额变动','积分变动','说明','命令ID']];memberEntries().forEach(e=>rows.push([e.date,customerName(e.customerId),e.label,e.amount,e.balanceDelta,e.points,e.detail,e.source.commandId||'']));}
   else if(type==='inventory'){rows=[['日期','商品','业务','数量变动','变动后库存（按流水顺序）','说明','关联ID']];const moves=active('stockMoves').slice().sort((a,b)=>(a._ts||0)-(b._ts||0)),balances={};moves.forEach(m=>{const p=S.products.find(x=>x.id===m.productId)||{};balances[m.productId]=money((balances[m.productId]||0)+num(m.delta));rows.push([m.date,p.name||'已删除商品',m.type,m.delta,balances[m.productId],m.note,m.refId||'']);});}
   else if(type==='commissions'){rows=[['日期','员工','来源项目','订单号','提成率','提成金额','关联ID']];active('commissions').filter(c=>monthOf(c.date)===view.commissionMonth).forEach(c=>{const o=S.orders.find(x=>x.id===c.orderId)||{};rows.push([c.date,c.staff,c.source,o.orderNo||c.orderId,c.rate,c.amount,c.refId]);});}
@@ -507,7 +516,7 @@ function openSellCard(customerId){const c=byId('customers',customerId);if(!c)ret
 async function submitSellCard(customerId){const totalUses=num(fd('totalUses')),amount=money(num(fd('amount'))),name=fd('name');if(!name||!Number.isInteger(totalUses)||totalUses<=0||amount<=0)return toast('请正确填写卡名、整数次数和实收金额');const commandId='card-sale:'+uid(),cardId=uid(),createdAt=new Date().toISOString(),date=localDate(),method=fd('method'),note=fd('note'),expiresAt=fd('expiresAt');try{await transact(()=>{if(!byId('customers',customerId))throw new Error('客户不存在');const card=makeRec({id:cardId,customerId,name,totalUses,amount,expiresAt,status:'有效',createdAt,note});if(!byId('memberCards',cardId))S.memberCards.push(card);addUnique('cardTxns',makeRec({commandId:'uses:'+commandId,refId:commandId,cardId,customerId,type:'sale',uses:totalUses,amount,date,createdAt,note}));addUnique('memberTxns',makeRec({commandId,refId:commandId,cardId,customerId,type:'card_sale',date,createdAt,amount,balanceDelta:0,points:0,method,operator:boss?'老板':'员工',note}));});closeBizModal();render();toast('次卡已售出并记录预收');}catch(e){toast(e.message||'售卡失败');}}
 function openPointsForm(customerId){if(!boss)return;openBizModal('调整会员积分',`<form id="bizForm" onsubmit="event.preventDefault();submitPoints('${customerId}')"><label class="field"><span>调整积分（可填负数）</span><input class="cell" type="number" step="1" name="points" required></label><label class="field mt-3"><span>调整原因</span><input class="cell" name="note" required></label>${modalFooter('确认调整','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);}
 async function submitPoints(customerId){const points=num(fd('points')),note=fd('note'),commandId='points-adjust:'+uid();if(!Number.isInteger(points)||!points||!note)return toast('请填写非零整数积分和原因');try{await transact(()=>{if(memberPoints(customerId)+points<0)throw new Error('调整后积分不能小于0');addUnique('memberTxns',makeRec({commandId,refId:commandId,customerId,type:'points_adjust',date:localDate(),createdAt:new Date().toISOString(),amount:0,balanceDelta:0,points,operator:'老板',note}));});closeBizModal();render();toast('积分已调整');}catch(e){toast(e.message||'调整失败');}}
-async function reverseMemberTxn(id){if(!boss||!confirm('确认冲正这条充值/售卡记录？系统会新增反向记录，不删除原账。'))return;try{await transact(()=>{const t=byId('memberTxns',id);if(!t||!['recharge','card_sale'].includes(t.type))throw new Error('该记录不能冲正');if(active('memberTxns').some(x=>x.refId===id&&x.type.endsWith('_reverse')))return;if(t.type==='recharge'&&memberBalance(t.customerId)<num(t.amount))throw new Error('余额已被消费，不能直接冲正，请先核对账务');
+async function reverseMemberTxn(id){if(!boss||!await confirmDel('确定要冲正这条充值/售卡记录吗？','系统会新增反向记录，不删除原账。'))return;try{await transact(()=>{const t=byId('memberTxns',id);if(!t||!['recharge','card_sale'].includes(t.type))throw new Error('该记录不能冲正');if(active('memberTxns').some(x=>x.refId===id&&x.type.endsWith('_reverse')))return;if(t.type==='recharge'&&memberBalance(t.customerId)<num(t.amount))throw new Error('余额已被消费，不能直接冲正，请先核对账务');
     S.memberTxns.push(makeRec({commandId:'reverse:'+t.commandId,refId:t.id,customerId:t.customerId,cardId:t.cardId||'',type:t.type==='recharge'?'recharge_reverse':'card_sale_reverse',date:localDate(),createdAt:new Date().toISOString(),amount:-num(t.amount),balanceDelta:t.type==='recharge'?-num(t.amount):0,points:0,method:t.method,operator:'老板',note:'冲正 '+t.commandId}));
     if(t.type==='card_sale'){const card=byId('memberCards',t.cardId);if(!card||cardRemaining(card.id)!==num(card.totalUses))throw new Error('次卡已有核销或余额异常，不能整卡冲正');S.cardTxns.push(makeRec({commandId:'reverse-uses:'+t.commandId,refId:t.id,cardId:card.id,customerId:t.customerId,type:'sale_reverse',uses:-num(card.totalUses),amount:-num(t.amount),date:localDate(),note:'售卡冲正'}));card.status='已冲正';card._ts=nowTs();}});render();toast('冲正完成');}catch(e){toast(e.message||'冲正失败');}}
 
@@ -534,8 +543,8 @@ function validateAndBuildSale(d){
   return order;
 }
 function postOrderArtifacts(o){
-  const a=orderAmounts(o),sign=o.kind==='refund'?-1:1;
-  addUnique('flows',makeRec({sourceOrderId:o.id,date:o.date,customer:customerName(o.customerId)+(o.petId?' / '+petName(o.petId):''),service:(o.items||[]).map(i=>i.name).join('、'),wash:a.wash,board:a.board,goods:a.goods,pay:(o.payments||[]).map(p=>p.method).join('+'),material:a.material,recorder:o.recorder,note:(o.kind==='refund'?'退款冲正 ':'订单 ')+o.orderNo}), 'sourceOrderId');
+  const a=orderAmounts(o),sign=o.kind==='refund'?-1:1,orderPet=byId('pets',o.petId),orderOwner=byId('customers',o.customerId);
+  addUnique('flows',makeRec({sourceOrderId:o.id,date:o.date,customer:customerName(o.customerId)+(o.petId?' / '+petName(o.petId):''),phone:orderOwner&&orderOwner.phone?orderOwner.phone:'',weight:orderPet&&orderPet.weight?orderPet.weight:'',service:(o.items||[]).map(i=>i.name).join('、'),wash:a.wash,board:a.board,goods:a.goods,pay:(o.payments||[]).map(p=>p.method).join('+'),material:a.material,recorder:o.recorder,note:(o.kind==='refund'?'退款冲正 ':'订单 ')+o.orderNo}), 'sourceOrderId');
   (o.items||[]).forEach(it=>{if(it.kind==='product')addUnique('stockMoves',makeRec({commandId:'stock:'+o.id+':'+it.lineId,refId:o.id,productId:it.refId,delta:-sign*num(it.qty),type:o.kind==='refund'?'退款回库':'销售出库',date:o.date,note:o.orderNo}));
     if(it.staff&&num(it.commissionRate)>0){const amount=money(orderLineNet(o,it)*num(it.commissionRate));if(amount)addUnique('commissions',makeRec({commandId:'commission:'+o.id+':'+it.lineId+':'+it.staff,refId:o.id+':'+it.lineId+':'+it.staff,orderId:o.id,lineId:it.lineId,staff:it.staff,amount,rate:num(it.commissionRate),date:o.date,source:it.name}));}});
   (o.payments||[]).filter(p=>p.method==='余额'&&o.customerId).forEach((p,i)=>addUnique('memberTxns',makeRec({commandId:'balance:'+o.id+':'+i,refId:o.id,orderId:o.id,customerId:o.customerId,type:o.kind==='refund'?'refund_balance':'balance_pay',date:o.date,createdAt:o.createdAt,amount:-paymentSigned(p,o.kind),balanceDelta:-paymentSigned(p,o.kind),points:0,operator:o.recorder,note:o.orderNo})));
@@ -555,11 +564,11 @@ function reverseOrder(id){
   const refund=makeRec(Object.assign({},clone(original),{id:uid(),_ts:nowTs(),orderNo:'R'+original.orderNo,kind:'refund',status:'已完成',refundOf:original.id,date:localDate(),createdAt:new Date().toISOString(),total:-Math.abs(num(original.total)),payments:original.payments.map(p=>Object.assign({},p,{amount:-Math.abs(num(p.amount))})),note:'整单退款，原单 '+original.orderNo}));
   S.orders.push(refund);original.status='已退款';original._ts=nowTs();postOrderArtifacts(refund);return refund;
 }
-async function refundOrder(id){if(!confirm('确认整单退款？将生成反向流水、回库、余额/卡次/积分与提成冲正记录，历史原单会保留。'))return;try{await transact(()=>reverseOrder(id));closeBizModal();render();toast('退款冲正已完成');}catch(e){toast(e.message||'退款失败');}}
+async function refundOrder(id){if(!await confirmDel('确定要整单退款吗？','将生成反向流水、回库、余额/卡次/积分与提成冲正记录，历史原单会保留。'))return;try{await transact(()=>reverseOrder(id));closeBizModal();render();toast('退款冲正已完成');}catch(e){toast(e.message||'退款失败');}}
 function openServiceManager(){if(!boss)return;const list=active('serviceCatalog');openBizModal('服务价目与提成比例',`<div class="toolbar"><span class="note flex-1">订单保存价格、成本和提成率快照，后续改价不影响历史。</span><button class="btn btn-accent sm" onclick="openServiceForm()">新增服务</button></div>${list.map(s=>`<div class="metric-line"><span><b>${esc(s.name)}</b><small class="note block">${esc(s.category)} · 成本 ¥${fmt(s.cost)} · 提成 ${fmt1(num(s.commissionRate)*100)}%</small></span><span class="flex gap-2 items-center"><b>¥${fmt(s.price)}</b><button class="btn sm" onclick="openServiceForm('${s.id}')">编辑</button><button class="del" onclick="deleteService('${s.id}')">✕</button></span></div>`).join('')||'<div class="note">暂无服务</div>'}`);}
 function openServiceForm(id){if(!boss)return;const s=id?byId('serviceCatalog',id):{};openBizModal(id?'编辑服务':'新增服务',`<form id="bizForm" onsubmit="event.preventDefault();saveService('${id||''}')"><div class="form-grid"><label class="field"><span>服务名称 *</span><input class="cell" name="name" required value="${esc(s.name||'')}"></label><label class="field"><span>类别</span><select class="cell" name="category">${opts(['洗护','寄养','美容','其他服务'],s.category||'洗护','')}</select></label><label class="field"><span>售价（元）</span><input class="cell" name="price" type="number" min="0" step="0.01" value="${esc(s.price||'')}"></label><label class="field"><span>单次耗材成本（元）</span><input class="cell" name="cost" type="number" min="0" step="0.01" value="${esc(s.cost||0)}"></label><label class="field"><span>服务提成比例（%）</span><input class="cell" name="commissionRate" type="number" min="0" max="100" step="0.1" value="${esc(num(s.commissionRate)*100||10)}"></label></div>${modalFooter('保存服务','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);}
 function saveService(id){if(!boss||!fd('name'))return;const old=id?byId('serviceCatalog',id):null,rec=Object.assign(old?clone(old):makeRec(),{name:fd('name'),category:fd('category'),price:num(fd('price')),cost:num(fd('cost')),commissionRate:num(fd('commissionRate'))/100,_ts:nowTs()});if(old)Object.assign(old,rec);else S.serviceCatalog.push(rec);changed();openServiceManager();toast('服务价目已保存');}
-function deleteService(id){if(!boss||!confirm('确认下架该服务？历史订单不受影响。'))return;const s=byId('serviceCatalog',id);if(s){s._del=true;s._ts=nowTs();changed();openServiceManager();}}
+async function deleteService(id){if(!boss||!await confirmDel('确定要下架该服务吗？','历史订单不受影响。'))return;const s=byId('serviceCatalog',id);if(s){s._del=true;s._ts=nowTs();changed();openServiceManager();}}
 
 function renderPos(){
   const q=view.orderQuery.toLowerCase(),list=active('orders').filter(o=>!q||[o.orderNo,customerName(o.customerId),petName(o.petId)].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
@@ -585,10 +594,10 @@ function changePosCustomer(id){posDraft.customerId=id;posDraft.petId='';posDraft
 function changePosPickerOptions(){const sel=document.getElementById('posPickerRef');if(!sel)return;const kind=document.getElementById('posPickerKind').value,list=kind==='service'?active('serviceCatalog'):active('products');sel.innerHTML=list.length?list.map(x=>`<option value="${x.id}">${esc(x.name)} · ¥${fmt(x.price)}${kind==='product'?'（余'+fmt1(stockQty(x.id))+'）':''}</option>`).join(''):'<option value="">暂无可用项目</option>';}
 function addPosItem(){const kind=document.getElementById('posPickerKind').value,ref=document.getElementById('posPickerRef').value,qty=num(document.getElementById('posPickerQty').value),src=byId(kind==='service'?'serviceCatalog':'products',ref);if(!src||qty<=0)return toast('请选择项目并填写正确数量');posDraft.items.push({lineId:uid(),kind,refId:src.id,name:src.name,category:src.category||'商品',qty,price:num(src.price),cost:num(src.cost),commissionRate:num(src.commissionRate),staff:posDraft.recorder||S.staffList[0]||''});renderPosModal();}
 function updatePosItem(i,k,v){if(!posDraft||!posDraft.items[i])return;posDraft.items[i][k]=(k==='qty'||k==='price')?num(v):v;updatePosTotals();}
-function removePosItem(i){posDraft.items.splice(i,1);renderPosModal();}
+async function removePosItem(i){if(!await confirmDel('确定要移除这条明细吗？','仅影响当前这张还没保存的订单。'))return;posDraft.items.splice(i,1);renderPosModal();}
 function addPosPayment(){posDraft.payments.push({method:'现金',amount:0,cardId:'',uses:1});renderPosModal();}
 function updatePosPayment(i,k,v){if(posDraft&&posDraft.payments[i])posDraft.payments[i][k]=(k==='amount')?num(v):v;}
-function removePosPayment(i){posDraft.payments.splice(i,1);renderPosModal();}
+async function removePosPayment(i){if(!await confirmDel('确定要移除这个收款方式吗？','仅影响当前这张还没保存的订单。'))return;posDraft.payments.splice(i,1);renderPosModal();}
 function updatePosTotals(){const total=document.getElementById('posTotal'),paid=document.getElementById('posPaid');if(total)total.textContent='¥'+fmt(posTotal());if(paid)paid.textContent='¥'+fmt(sumBy(posDraft.payments,paymentValue));}
 function printOrder(id){const o=byId('orders',id);if(!o)return;openBizModal('订单详情',`<div class="subtle"><div class="metric-line"><span>订单号</span><b>${esc(o.orderNo)}</b></div><div class="metric-line"><span>客户 / 宠物</span><b>${esc(customerName(o.customerId))} / ${esc(petName(o.petId))}</b></div><div class="metric-line"><span>日期 / 状态</span><b>${esc(o.date)} · ${o.kind==='refund'?'退款单':esc(o.status)}</b></div></div><div class="tbl-scroll mt-3"><table><thead><tr><th class="l">明细</th><th>数量</th><th>单价</th><th>员工</th></tr></thead><tbody>${o.items.map(i=>`<tr><td class="l">${esc(i.name)}</td><td>${fmt1(i.qty)}</td><td>¥${fmt(i.price)}</td><td>${esc(i.staff||'—')}</td></tr>`).join('')}</tbody></table></div><div class="text-right mt-4 text-xl font-bold">实收 ${o.kind==='refund'?'-':''}¥${fmt(Math.abs(o.total))}</div><div class="note mt-2">${(o.payments||[]).map(p=>esc(p.method)+' ¥'+fmt(Math.abs(paymentValue(p)))).join(' + ')}</div>`);}
 
@@ -601,7 +610,7 @@ function renderAppointments(){
 function refreshAppointmentPets(){const customerId=fd('customerId'),sel=document.querySelector('[name="petId"]');if(!sel)return;const current=sel.value;sel.innerHTML='<option value="">不指定</option>'+active('pets').filter(p=>!customerId||p.customerId===customerId).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if([...sel.options].some(o=>o.value===current))sel.value=current;}
 function openAppointmentForm(id,customerId){const a=id?byId('appointments',id):{customerId:customerId||'',start:localDate()+'T09:00',end:localDate()+'T10:00',status:'待到店'},customers=active('customers'),pets=active('pets').filter(p=>!a.customerId||p.customerId===a.customerId);openBizModal(id?'编辑 / 改约':'新建预约',`<form id="bizForm" onsubmit="event.preventDefault();saveAppointment('${id||''}')"><div class="form-grid"><label class="field"><span>客户 *</span><select class="cell" name="customerId" required onchange="refreshAppointmentPets()"><option value="">请选择</option>${customers.map(c=>`<option value="${c.id}" ${c.id===a.customerId?'selected':''}>${esc(c.name)} ${esc(c.phone||'')}</option>`).join('')}</select></label><label class="field"><span>宠物</span><select class="cell" name="petId"><option value="">不指定</option>${pets.map(p=>`<option value="${p.id}" ${p.id===a.petId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="field"><span>开始时间 *</span><input class="cell" type="datetime-local" name="start" required value="${esc(a.start||'')}"></label><label class="field"><span>结束时间 *</span><input class="cell" type="datetime-local" name="end" required value="${esc(a.end||'')}"></label><label class="field"><span>员工</span><select class="cell" name="staff">${opts(S.staffList,a.staff,'未分配')}</select></label><label class="field"><span>服务内容</span><input class="cell" name="service" value="${esc(a.service||'')}" placeholder="洗护 / 寄养 / 美容"></label><label class="field wide"><span>备注</span><textarea class="cell" name="note">${esc(a.note||'')}</textarea></label></div>${modalFooter('保存预约','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);}
 function saveAppointment(id){const old=id?byId('appointments',id):null,a=Object.assign(old?clone(old):makeRec(),{customerId:fd('customerId'),petId:fd('petId'),staff:fd('staff'),start:fd('start'),end:fd('end'),service:fd('service'),note:fd('note'),status:old?old.status:'待到店',_ts:nowTs()});if(!a.customerId)return toast('请选择客户');if(a.petId&&(byId('pets',a.petId)||{}).customerId!==a.customerId)return toast('宠物不属于所选客户');const err=appointmentConflict(a);if(err)return toast(err);if(old)Object.assign(old,a);else S.appointments.push(a);changed();closeBizModal();render();toast('预约已保存');}
-function cancelAppointment(id){const a=byId('appointments',id);if(!a||!confirm('确认取消这条预约？取消不会影响任何财务记录。'))return;a.status='已取消';a._ts=nowTs();changed();render();toast('预约已取消');}
+async function cancelAppointment(id){const a=byId('appointments',id);if(!a||!await confirmDel('确定要取消这条预约吗？','取消不会影响任何财务记录。'))return;a.status='已取消';a._ts=nowTs();changed();render();toast('预约已取消');}
 
 /* ===== 今日工作 ===== */
 function appointmentActions(a){
@@ -706,13 +715,16 @@ function renderOverview(){
 }
 
 /* ===== 每日流水 ===== */
+function flowPetOptions(){const dl=document.getElementById('petNamesList');if(dl)dl.innerHTML=active('pets').map(p=>{const o=byId('customers',p.customerId);return `<option value="${esc(p.name)}" label="${esc((o?o.name+' · ':'')+(p.breed||p.species||'宠物'))}"></option>`;}).join('');}
 function flowRow(f){
   const total=num(f.wash)+num(f.board)+num(f.goods);
-  if(f.sourceOrderId)return `<tr><td>${esc(f.date)}</td><td class="boss auto">${monthOf(f.date)||'—'}</td><td class="l">${esc(f.customer)}</td><td class="l">${esc(f.service)}</td><td class="auto">${fmt(f.wash)}</td><td class="auto">${fmt(f.board)}</td><td class="auto">${fmt(f.goods)}</td><td>${esc(f.pay)}</td><td class="boss auto">${fmt(f.material)}</td><td>${esc(f.recorder)}</td><td class="l note">订单流水 · ${esc(f.note||'')}</td><td class="boss auto">${fmt(total)}</td><td><span class="status">锁定</span></td></tr>`;
+  if(f.sourceOrderId)return `<tr><td>${esc(f.date)}</td><td class="boss auto">${monthOf(f.date)||'—'}</td><td class="l">${esc(f.customer)}</td><td>${esc(f.phone||'—')}</td><td>${f.weight?esc(f.weight):'—'}</td><td class="l">${esc(f.service)}</td><td class="auto">${fmt(f.wash)}</td><td class="auto">${fmt(f.board)}</td><td class="auto">${fmt(f.goods)}</td><td>${esc(f.pay)}</td><td class="boss auto">${fmt(f.material)}</td><td>${esc(f.recorder)}</td><td class="l note">订单流水 · ${esc(f.note||'')}</td><td class="boss auto">${fmt(total)}</td><td><span class="status">锁定</span></td></tr>`;
   return `<tr>
     <td><input class="cell" type="date" value="${esc(f.date)}" oninput="uf('${f.id}','date',this.value,this)"></td>
     <td class="boss auto">${monthOf(f.date)||'—'}</td>
-    <td><input class="cell" placeholder="如:豆豆/泰迪" value="${esc(f.customer)}" oninput="uf('${f.id}','customer',this.value,this)"></td>
+    <td><input class="cell" list="petNamesList" placeholder="选宠物或手输" value="${esc(f.customer)}" oninput="uf('${f.id}','customer',this.value,this)" onchange="flowPickPet('${f.id}',this.value,this)"></td>
+    <td><input class="cell" data-flow-field="phone" placeholder="电话" value="${esc(f.phone||'')}" oninput="uf('${f.id}','phone',this.value,this)"></td>
+    <td><input class="cell num" data-flow-field="weight" type="number" step="0.1" placeholder="体重kg" value="${esc(f.weight||'')}" oninput="uf('${f.id}','weight',this.value,this)"></td>
     <td><input class="cell" placeholder="洗澡/精洗/驱虫" value="${esc(f.service)}" oninput="uf('${f.id}','service',this.value,this)"></td>
     <td class="edit"><input class="cell num" type="number" placeholder="¥ 如55" value="${esc(f.wash)}" oninput="uf('${f.id}','wash',this.value,this)"></td>
     <td class="edit"><input class="cell num" type="number" placeholder="¥ 如80" value="${esc(f.board)}" oninput="uf('${f.id}','board',this.value,this)"></td>
@@ -725,9 +737,25 @@ function flowRow(f){
     <td><button class="del" title="删除" onclick="delFlow('${f.id}')">✕</button></td>
   </tr>`;
 }
+function flowPickPet(id,value,el){
+  const f=S.flows.find(x=>x.id===id);if(!f||f.sourceOrderId)return;
+  const v=String(value||'').trim();if(!v)return;
+  const pet=active('pets').find(p=>(p.name||'').trim()===v);if(!pet)return;
+  const owner=byId('customers',pet.customerId);
+  f.customer=(owner?owner.name+' / ':'')+pet.name;
+  if(owner&&owner.phone)f.phone=owner.phone;
+  if(pet.weight)f.weight=pet.weight;
+  f._ts=nowTs();changed();
+  const tr=el&&el.closest('tr');if(tr){
+    const set=(k,val)=>{const i=tr.querySelector(`[data-flow-field="${k}"]`);if(i)i.value=val;};
+    set('phone',f.phone||'');set('weight',f.weight||'');
+    const ci=tr.querySelector('input[list="petNamesList"]');if(ci)ci.value=f.customer;
+  }
+}
 function renderFlow(){
+  flowPetOptions();
   const list=liveFlows().slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a._ts||0)-(b._ts||0));
-  document.getElementById('flowBody').innerHTML=list.map(flowRow).join('')||'<tr><td colspan="13" class="note" style="padding:24px"><svg class="empty-paw" aria-hidden="true" viewBox="0 0 64 64"><use href="#pet-paw"/></svg>还没有记录，点右上角「＋ 记一笔」开始</td></tr>';
+  document.getElementById('flowBody').innerHTML=list.map(flowRow).join('')||'<tr><td colspan="15" class="note" style="padding:24px"><svg class="empty-paw" aria-hidden="true" viewBox="0 0 64 64"><use href="#pet-paw"/></svg>还没有记录，点右上角「＋ 记一笔」开始</td></tr>';
   document.querySelectorAll('#sec-flow .boss').forEach(e=>e.style.display=boss?'':'none');
 }
 function uf(id,k,v,el){
@@ -739,8 +767,8 @@ function uf(id,k,v,el){
   if(k==='date'&&autos[0])autos[0].textContent=monthOf(f.date)||'—';
   if((k==='wash'||k==='board'||k==='goods')&&autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
 }
-function addFlow(){S.flows.push(makeRec({date:localDate(),customer:'',service:'',wash:'',board:'',goods:'',pay:'',material:'',recorder:'',note:''}));changed();cur='flow';go('flow');}
-function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.sourceOrderId)return toast('订单流水请通过整单退款冲正');f._del=true;f._ts=nowTs();changed();renderFlow();}
+function addFlow(){S.flows.push(makeRec({date:localDate(),customer:'',phone:'',weight:'',service:'',wash:'',board:'',goods:'',pay:'',material:'',recorder:'',note:''}));changed();cur='flow';go('flow');}
+async function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.sourceOrderId)return toast('订单流水请通过整单退款冲正');if(!await confirmDel('确定要删除这条流水记录吗？','删除后不可恢复；如需修改，直接在表格里编辑即可。'))return;f._del=true;f._ts=nowTs();changed();renderFlow();}
 
 /* ===== 月度台账 ===== */
 function ledgerRowHtml(m){
@@ -802,7 +830,7 @@ function renderParams(){
 }
 function renderStaff(){const box=document.getElementById('staffListBox');if(!box)return;box.innerHTML=(S.staffList||[]).map((n,i)=>`<div class="flex items-center gap-2 py-1" style="border-bottom:1px dashed var(--line)"><span class="flex-1">${esc(n)}</span><button class="del" title="删除" onclick="delStaff(${i})">✕</button></div>`).join('')||'<div class="note">暂无员工，请在下方添加</div>';}
 function addStaff(){const i=document.getElementById('staffInput'),v=i.value.trim();if(!v)return;if(!(S.staffList||[]).includes(v)){S.staffList=(S.staffList||[]).concat(v);S._fieldTs.staffList=nowTs();changed();}i.value='';renderStaff();}
-function delStaff(i){S.staffList=(S.staffList||[]).filter((_,idx)=>idx!==i);S._fieldTs.staffList=nowTs();changed();renderStaff();}
+async function delStaff(i){if(!await confirmDel('确定要删除这位员工吗？','历史流水里的记录人姓名仍会保留显示。'))return;S.staffList=(S.staffList||[]).filter((_,idx)=>idx!==i);S._fieldTs.staffList=nowTs();changed();renderStaff();}
 function up(k,v,isP){S.params[k]=isP?num(v)/100:v;S._fieldTs.params[k]=nowTs();changed();document.getElementById('fixedTotal').textContent=fmt(fixedTotal());ratioWarn();}
 function ratioWarn(){const s=num(S.params.ratioWash)+num(S.params.ratioBoard)+num(S.params.ratioGoods);
   document.getElementById('ratioWarn').innerHTML=Math.abs(s-1)>0.001?`⚠️ 占比合计 <b style="color:var(--bad)">${Math.round(s*100)}%</b>，不等于100%时保本单量会算偏。`:`✅ 占比合计 ${Math.round(s*100)}%，正常。`;}
