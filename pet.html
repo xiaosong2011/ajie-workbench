@@ -11,6 +11,7 @@
     --ink-1:#18343c;--ink-2:#4b656d;--ink-3:#82999f;--line:#dfecea;--bg:#f3f8f7;--card:#fff;
     --brand1:#20b8a6;--brand2:#3b82f6;--grad:linear-gradient(135deg,#20b8a6,#3b82f6);
     --auto:#2583a2;--auto-soft:#e9f5f7;--good:#0ca678;--good-soft:#e5f7f0;--bad:#ef5b5b;--bad-soft:#fdeeee;
+    --mild:#c08a4a;--mild-soft:#fdf4e7;
     --amber:#f2b84b;--shadow:0 4px 20px rgba(28,74,80,.06);--shadow-lg:0 12px 36px rgba(28,74,80,.12);
   }
   *{box-sizing:border-box}
@@ -57,7 +58,7 @@
   .btn-accent:hover{box-shadow:0 10px 22px rgba(43,139,176,.3)}
   .pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:700}
   .pill.g{background:var(--good-soft);color:var(--good)}
-  .pill.b{background:var(--bad-soft);color:var(--bad)}
+  .pill.b{background:var(--mild-soft);color:var(--mild)}
   .kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);transition:transform .25s}
   .kpi:hover{transform:translateY(-3px)}
   .kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grad)}
@@ -77,7 +78,7 @@
   .modal-card{animation:pop .3s cubic-bezier(.2,.8,.3,1.2)}
   .hero{border-radius:22px;padding:24px;color:#fff;position:relative;overflow:hidden;box-shadow:var(--shadow-lg)}
   .hero.good{background:linear-gradient(135deg,#0ca678,#35bda5)}
-  .hero.bad{background:linear-gradient(135deg,#e85959,#f08a69)}
+  .hero.bad{background:linear-gradient(135deg,#b98a52,#d8b27d)}
   .hero.idle{background:linear-gradient(135deg,#527d8a,#6c9fa4)}
   .hero::after{content:'';position:absolute;width:230px;height:230px;right:-80px;top:-110px;border:38px solid rgba(255,255,255,.09);border-radius:50%}
   .hero-pets{display:flex;align-items:flex-end;gap:8px;margin-left:auto;position:relative;z-index:1}
@@ -255,7 +256,7 @@
           <th class="calc">保本营收</th><th class="calc">保本差额</th><th class="calc">盈亏</th>
         </tr></thead><tbody id="ledgerBody"></tbody>
       </table></div>
-      <div class="note mt-3">毛利率别长期低于 50%；出现「亏损」或保本差额为负，说明这个月没赚到钱。</div>
+      <div class="note mt-3">毛利率别长期低于 50%；出现「待提升」或保本差额为负，说明这个月还在爬坡，按提示慢慢调整就好。</div>
     </div>
   </section>
 
@@ -927,15 +928,15 @@ function renderOverview(){
   const avgM=weightedMargin(act.filter(r=>r.total!==0));
   const latest=act.length?act[act.length-1]:null,lossMonths=act.filter(r=>r.net<0),be=breakeven();
   const heroCls=act.length==0?'idle':totNet>=0?'good':'bad';
-  const statusTxt=act.length==0?'暂无数据':totNet>=0?'整体盈利 🎉':'整体亏损';
+  const statusTxt=act.length==0?'暂无数据':totNet>=0?'整体盈利 🎉':'稳扎稳打 · 继续加油 💪';
   const maxAbs=Math.max(1,...act.map(r=>Math.abs(r.net)));
-  const bars=act.map(r=>{const w=Math.round(Math.abs(r.net)/maxAbs*100),col=r.net>=0?'var(--good)':'var(--bad)';
+  const bars=act.map(r=>{const w=Math.round(Math.abs(r.net)/maxAbs*100),col=r.net>=0?'var(--good)':'var(--mild)';
     return `<div class="flex items-center gap-2 mb-2"><div style="width:60px;font-size:12px;color:var(--ink-2)">${r.m}</div>
       <div class="bar-track flex-1"><div class="bar-fill" data-w="${w}" style="background:${col}"></div></div>
       <div style="width:82px;text-align:right;font-size:12px;font-weight:700;color:${col}">${r.net>=0?'+':''}${fmt(r.net)}</div></div>`;}).join('');
   const monthRows=act.map(r=>`<tr><td class="auto">${r.m}</td><td>${fmt(r.total)}</td><td>${pct(r.margin)}</td><td>${fmt(r.ft)}</td>
-    <td style="color:${r.net<0?'var(--bad)':'var(--good)'};font-weight:700">${r.net>=0?'+':''}${fmt(r.net)}</td>
-    <td>${r.result===''?'—':`<span class="pill ${r.result==='盈利'?'g':'b'}">${r.result}</span>`}</td></tr>`).join('');
+    <td style="color:${r.net<0?'var(--mild)':'var(--good)'};font-weight:700">${r.net>=0?'+':''}${fmt(r.net)}</td>
+    <td>${r.result===''?'—':`<span class="pill ${r.result==='盈利'?'g':'b'}">${r.result==='盈利'?'盈利':'待提升'}</span>`}</td></tr>`).join('');
   const kpi=(label,val,cf,color,ic)=>`<div class="kpi"><div class="ic">${ic}</div><div class="v" style="color:${color}"><span data-cu="${val===''?'NaN':val}" data-cf="${cf}"></span></div><div class="l">${label}</div></div>`;
   const today=localDate(),todayAps=active('appointments').filter(a=>(a.start||'').slice(0,10)===today&&a.status!=='已取消'),hotMap={};
   active('orders').forEach(o=>(o.items||[]).filter(i=>i.kind!=='product').forEach(i=>hotMap[i.name]=money((hotMap[i.name]||0)+orderLineNet(o,i))));
@@ -961,9 +962,9 @@ function renderOverview(){
       ${kpi('平均毛利率',avgM===''?'NaN':avgM,'pct','var(--auto)','%')}
       ${kpi('累计固定成本',act.length?totFixed:'NaN','money','var(--ink-1)','固')}
       ${kpi(latest?latest.m+' 营收':'本月营收',latest?latest.total:'NaN','money','var(--ink-1)','营')}
-      ${kpi(latest?latest.m+' 净利润':'本月净利润',latest?latest.net:'NaN','signed',latest?(latest.net>=0?'var(--good)':'var(--bad)'):'var(--ink-1)','净')}
+      ${kpi(latest?latest.m+' 净利润':'本月净利润',latest?latest.net:'NaN','signed',latest?(latest.net>=0?'var(--good)':'var(--mild)'):'var(--ink-1)','净')}
       ${kpi('月保本营收',be.beMonth===''?'NaN':be.beMonth,'money','var(--brand2)','保')}
-      ${kpi('亏损月份',act.length?lossMonths.length:'NaN','int',lossMonths.length?'var(--bad)':'var(--good)','!')}
+      ${kpi('需关注月份',act.length?lossMonths.length:'NaN','int',lossMonths.length?'var(--mild)':'var(--good)','!')}
     </div>
     <div class="grid lg:grid-cols-2 gap-4 mb-4">
       <div class="card p-4 anim"><div class="toolbar mb-2"><div class="font-bold">今日员工洗护量</div><span class="note">共 ${fmt1(ovTotalWash)} 只</span></div>${ovWashRows.length?ovWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计（按洗护/美容类项目 + 操作员工）</div>'}</div>
@@ -974,15 +975,15 @@ function renderOverview(){
     <div class="card p-4 anim"><div class="font-bold mb-2">库存与会员</div><div class="metric-line"><span>客户 / 宠物档案</span><b>${active('customers').length} / ${active('pets').length}</b></div><div class="metric-line"><span>会员储值余额</span><b>¥${fmt(sumBy(active('customers'),c=>memberBalance(c.id)))}</b></div><div class="metric-line"><span>低库存商品</span><b style="color:${low.length?'var(--bad)':'var(--good)'}">${low.length}</b></div></div></div>
     ${act.length?`<div class="grid lg:grid-cols-2 gap-4">
       <div class="card p-4 sm:p-5 anim"><div class="font-bold mb-3">每月净利润</div>${bars}
-        <div class="note mt-2">绿=盈利，红=亏损。每月固定成本 ¥${fmt(fixedTotal())}。</div></div>
+        <div class="note mt-2">绿色为盈利，暖色为暂未达保本。每月固定成本 ¥${fmt(fixedTotal())}。</div></div>
       <div class="card p-4 sm:p-5 anim" style="animation-delay:.08s"><div class="font-bold mb-3">每月经营明细</div>
         <div class="tbl-scroll" style="max-height:320px"><table>
           <thead><tr><th>月份</th><th>总营收</th><th>毛利率</th><th>固定成本</th><th>净利润</th><th>盈亏</th></tr></thead>
           <tbody>${monthRows}</tbody></table></div></div></div>`
     :`<div class="card p-10 text-center note anim"><div class="empty-pets" aria-hidden="true"><svg class="dog" viewBox="0 0 120 120"><use href="#pet-dog"/></svg><svg class="cat" viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div><div style="font-size:16px;font-weight:700;color:var(--ink-2);margin-bottom:5px">还没有营业数据</div>员工在「每日流水」录入后，这里会自动生成全店盈亏总览。</div>`}
-    ${lossMonths.length?`<div class="card p-4 mt-4 anim" style="background:var(--bad-soft);border-color:#f3c8c8">
-      <div class="font-bold" style="color:var(--bad)">⚠️ 亏损预警</div>
-      <div class="note mt-1">${lossMonths.map(r=>r.m+'（'+fmt(r.net)+'）').join('、')} 出现亏损。建议优先砍耗材浪费、错峰排班，或提升洗护/用品营收。</div></div>`:''}`;
+    ${lossMonths.length?`<div class="card p-4 mt-4 anim" style="background:var(--mild-soft);border-color:#efdcc2">
+      <div class="font-bold" style="color:var(--mild)">🌱 经营小提醒</div>
+      <div class="note mt-1">${lossMonths.map(r=>r.m+'（'+fmt(r.net)+'）').join('、')} 暂时还没到保本点，别太着急，经营本来就有起伏。可以从减少耗材浪费、错峰排班、多推洗护和用品慢慢来。</div></div>`:''}`;
   animateCu(document.getElementById('ovBody'));
   requestAnimationFrame(()=>document.querySelectorAll('#ovBody .bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'));
 }
@@ -1088,14 +1089,14 @@ async function delFlow(id){const f=S.flows.find(x=>x.id===id);if(!f)return;if(f.
 /* ===== 月度台账 ===== */
 function ledgerRowHtml(m){
   const r=ledgerRow(m),L=S.ledger[m]||(S.ledger[m]={board:0,matWash:0,matBoard:0,matOther:0});
-  const gap=r.gap===''?'—':`<span style="color:${r.gap<0?'var(--bad)':'var(--good)'}">${fmt(r.gap)}</span>`;
-  const res=r.result===''?'—':`<span class="pill ${r.result==='盈利'?'g':'b'}">${r.result}</span>`;
+  const gap=r.gap===''?'—':`<span style="color:${r.gap<0?'var(--mild)':'var(--good)'}">${fmt(r.gap)}</span>`;
+  const res=r.result===''?'—':`<span class="pill ${r.result==='盈利'?'g':'b'}">${r.result==='盈利'?'盈利':'待提升'}</span>`;
   const inp=k=>`<input class="cell num" id="lg-${m}-${k}" type="number" placeholder="0" value="${esc(L[k])}" oninput="ul('${m}','${k}',this.value)">`;
   return `<tr><td class="auto">${m}</td><td class="auto">${fmt(r.wash)}</td>
     <td class="calc auto">${fmt(r.board)}</td><td class="edit">${inp('board')}</td><td class="auto">${fmt(r.goods)}</td><td class="auto">${fmt(r.pickup)}</td><td class="calc auto">${fmt(r.total)}</td>
     <td class="edit">${inp('matWash')}</td><td class="edit">${inp('matBoard')}</td><td class="edit">${inp('matOther')}</td>
     <td class="calc auto">${fmt(r.direct)}</td><td class="calc auto">${fmt(r.gross)}</td><td class="calc auto">${pct(r.margin)}</td>
-    <td class="calc auto">${fmt(r.ft)}</td><td class="calc auto" style="color:${r.net<0?'var(--bad)':'var(--good)'}">${fmt(r.net)}</td>
+    <td class="calc auto">${fmt(r.ft)}</td><td class="calc auto" style="color:${r.net<0?'var(--mild)':'var(--good)'}">${fmt(r.net)}</td>
     <td class="calc auto">${r.be===''?'—':fmt(r.be)}</td><td class="calc auto">${gap}</td><td class="calc">${res}</td></tr>`;
 }
 function renderLedger(keepFocus){
@@ -1106,7 +1107,7 @@ function renderLedger(keepFocus){
   html+=`<tr class="totrow"><td>合计/平均</td><td>${fmt(sum('wash'))}</td><td>${fmt(sum('board'))}</td><td>${fmt(months.reduce((a,m)=>a+num(S.ledger[m]&&S.ledger[m].board),0))}</td><td>${fmt(sum('goods'))}</td><td>${fmt(sum('pickup'))}</td>
     <td class="auto">${fmt(sum('total'))}</td><td>${fmt(sum('matWash'))}</td><td>${fmt(sum('matBoard'))}</td><td>${fmt(sum('matOther'))}</td>
     <td class="auto">${fmt(sum('direct'))}</td><td class="auto">${fmt(sum('gross'))}</td><td class="auto">${pct(avgM)}</td>
-    <td class="auto">${fmt(sum('ft'))}</td><td class="auto" style="color:${sum('net')<0?'var(--bad)':'var(--good)'}">${fmt(sum('net'))}</td><td colspan="3"></td></tr>`;
+    <td class="auto">${fmt(sum('ft'))}</td><td class="auto" style="color:${sum('net')<0?'var(--mild)':'var(--good)'}">${fmt(sum('net'))}</td><td colspan="3"></td></tr>`;
   document.getElementById('ledgerBody').innerHTML=html;
   if(fid){const el=document.getElementById(fid);if(el){el.focus();if(ss!=null&&el.setSelectionRange){try{el.setSelectionRange(ss,ss);}catch(e){}}}}
 }
