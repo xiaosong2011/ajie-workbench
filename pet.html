@@ -423,6 +423,7 @@ function reconcileCatalog(){
   (S.serviceCatalog||[]).forEach(s=>{const a=byName[s.name];if(!a){if(!s._del){s._del=true;s._ts=nowTs();touched=true;}return;}if(s._del){s._del=false;touched=true;}if(num(s.price)!==num(a.price)||String(s.category)!==String(a.category)||num(s.cost)!==num(a.cost)||num(s.commissionRate)!==num(a.commissionRate)){s.price=a.price;s.category=a.category;s.cost=a.cost;s.commissionRate=a.commissionRate;s._ts=nowTs();touched=true;}});
   const live=new Set((S.serviceCatalog||[]).filter(s=>!s._del).map(s=>s.name));auth.forEach(a=>{if(!live.has(a.name)){S.serviceCatalog.push(makeRec(Object.assign({_ts:nowTs()},a)));touched=true;}});
   if(purgeRefundOrders())touched=true;
+  if(purgeOrphanOrders())touched=true;
   if(touched)changed();return touched;
 }
 /* 旧版“整单退款”会生成退款单和已退款原单；按新规则统一彻底删除，流水/提成/库存/会员记录一并回退 */
@@ -437,6 +438,15 @@ function purgeRefundOrders(){
   (S.cardTxns||[]).forEach(x=>{if(!x._del&&x.orderId&&ids.has(x.orderId)){x._del=true;x._ts=nowTs();touched=true;}});
   (S.stockMoves||[]).forEach(x=>{if(!x._del&&x.refId&&ids.has(x.refId)){x._del=true;x._ts=nowTs();touched=true;}});
   (S.appointments||[]).forEach(a=>{if(!a._del&&a.orderId&&ids.has(a.orderId)){a.status='待到店';a.orderId='';a._ts=nowTs();touched=true;}});
+  return touched;
+}
+/* 修复旧版删除订单只删掉流水、订单本身没删掉的半删状态：流水已删但订单仍在，则把订单彻底删除 */
+function purgeOrphanOrders(){
+  const dead=new Set((S.flows||[]).filter(f=>f._del&&f.sourceOrderId).map(f=>f.sourceOrderId));
+  if(!dead.size)return false;
+  const live=new Set((S.flows||[]).filter(f=>!f._del&&f.sourceOrderId).map(f=>f.sourceOrderId));
+  let touched=false;
+  (S.orders||[]).forEach(o=>{if(o._del||!dead.has(o.id)||live.has(o.id))return;o._del=true;o._ts=nowTs();killOrderArtifacts(o);touched=true;});
   return touched;
 }
 /* 按价目表计算保本测算用的参考均价：小/中型洗护取狗狗基础洗护0-15kg均值，大型/精选取15-30kg基础+精致均值，寄养取狗狗单笼均值 */
@@ -772,18 +782,22 @@ async function submitOrder(){
     closeBizModal();cur='pos';applyRole();toast('订单已完成，流水、库存和提成已同步');return order;
   }catch(e){toast(e.message||'结算失败');}finally{orderSubmitting=false;}
 }
+function killOrderArtifacts(o){
+  (S.flows||[]).forEach(f=>{if(f.sourceOrderId===o.id&&!f._del){f._del=true;f._ts=nowTs();}});
+  (S.commissions||[]).forEach(c=>{if(c.orderId===o.id&&!c._del){c._del=true;c._ts=nowTs();}});
+  (S.memberTxns||[]).forEach(x=>{if(x.orderId===o.id&&!x._del){x._del=true;x._ts=nowTs();}});
+  (S.cardTxns||[]).forEach(x=>{if(x.orderId===o.id&&!x._del){x._del=true;x._ts=nowTs();}});
+  (S.stockMoves||[]).forEach(x=>{if(x.refId===o.id&&!x._del){x._del=true;x._ts=nowTs();}});
+  if(o.appointmentId){const ap=byId('appointments',o.appointmentId);if(ap&&ap.orderId===o.id){ap.status='待到店';ap.orderId='';ap._ts=nowTs();}}
+}
 async function deleteOrder(id){
   if(!boss)return toast('仅老板可以删除订单');
-  const o=byId('orders',id);if(!o)return;
-  if(!await confirmDel('确定删除订单 '+o.orderNo+' 吗？','订单会从「开单收银」和「每日流水」中彻底删除，相关提成、库存与会员记录一并回退，删除后不可恢复。'))return;
+  if(!byId('orders',id))return toast('订单不存在或已删除');
+  if(!await confirmDel('确定删除订单吗？','订单会从「开单收银」和「每日流水」中彻底删除，相关提成、库存与会员记录一并回退，员工洗护量同步减少，删除后不可恢复。'))return;
   try{await transact(()=>{
+    const o=byId('orders',id);if(!o)return;
     o._del=true;o._ts=nowTs();
-    (S.flows||[]).forEach(f=>{if(f.sourceOrderId===o.id){f._del=true;f._ts=nowTs();}});
-    (S.commissions||[]).forEach(c=>{if(c.orderId===o.id){c._del=true;c._ts=nowTs();}});
-    (S.memberTxns||[]).forEach(x=>{if(x.orderId===o.id){x._del=true;x._ts=nowTs();}});
-    (S.cardTxns||[]).forEach(x=>{if(x.orderId===o.id){x._del=true;x._ts=nowTs();}});
-    (S.stockMoves||[]).forEach(x=>{if(x.refId===o.id){x._del=true;x._ts=nowTs();}});
-    if(o.appointmentId){const ap=byId('appointments',o.appointmentId);if(ap&&ap.orderId===o.id){ap.status='待到店';ap.orderId='';ap._ts=nowTs();}}
+    killOrderArtifacts(o);
   });closeBizModal();render();toast('订单已删除');}catch(e){toast(e.message||'删除失败');}
 }
 function openServiceManager(){if(!boss)return;const list=active('serviceCatalog');openBizModal('服务价目与提成比例',`<div class="toolbar"><span class="note flex-1">订单保存价格、成本和提成率快照，后续改价不影响历史。洗护类统一按折后实收 15%；美容类按「售价 − 起付价」计提；此处的提成比例对寄养/其他服务生效。</span><button class="btn btn-accent sm" onclick="openServiceForm()">新增服务</button></div>${list.map(s=>`<div class="metric-line"><span><b>${esc(s.name)}</b><small class="note block">${esc(s.category)} · 成本 ¥${fmt(s.cost)} · 提成 ${fmt1(num(s.commissionRate)*100)}%${s.category==='美容'?' · 起付 ¥'+fmt(num(s.basePrice)):''}</small></span><span class="flex gap-2 items-center"><b>¥${fmt(s.price)}</b><button class="btn sm" onclick="openServiceForm('${s.id}')">编辑</button><button class="del" onclick="deleteService('${s.id}')">✕</button></span></div>`).join('')||'<div class="note">暂无服务</div>'}`);}
