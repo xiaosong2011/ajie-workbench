@@ -862,12 +862,13 @@ function petSpeciesChange(){
 }
 function petBreedChange(){const b=document.getElementById('petBreed'),w=document.getElementById('petBreedCustomWrap');if(w)w.style.display=b&&b.value==='其他'?'':'none';}
 function petLabel(p){if(!p)return '';const m=[p.species,p.breed].filter(Boolean).join('·');return m?p.name+'（'+m+'）':p.name;}
-function flowPetInfo(f){
-  const parts=String(f.customer||'').split(/\s*[\/／]\s*/).filter(Boolean);if(!parts.length)return null;
+function findPetByText(text){
+  const parts=String(text||'').split(/\s*[\/／]\s*/).filter(Boolean);if(!parts.length)return null;
   const nm=(parts.length>1?parts[parts.length-1]:parts[0]).trim(),cands=active('pets').filter(p=>(p.name||'').trim()===nm);
   if(parts.length>1&&cands.length){const owner=active('customers').find(c=>(c.name||'').trim()===parts[0].trim());if(owner){const hit=cands.find(p=>p.customerId===owner.id);if(hit)return hit;}}
   return cands[0]||null;
 }
+function flowPetInfo(f){return findPetByText(f.customer);}
 function flowPetMeta(f){const p=flowPetInfo(f);return p?[p.species,p.breed].filter(Boolean).join(' · '):'';}
 function savePet(id){
   if(!fd('name'))return toast('请填写宠物名字');
@@ -982,7 +983,7 @@ function flowRow(f){
 function flowPickPet(id,value,el){
   const f=S.flows.find(x=>x.id===id);if(!f||f.sourceOrderId)return;
   const v=String(value||'').trim();if(!v)return;
-  const pet=active('pets').find(p=>(p.name||'').trim()===v);if(!pet)return;
+  const pet=findPetByText(v);if(!pet)return;
   const owner=byId('customers',pet.customerId);
   f.customer=(owner?owner.name+' / ':'')+pet.name;
   if(owner&&owner.phone)f.phone=owner.phone;
@@ -992,7 +993,22 @@ function flowPickPet(id,value,el){
     const set=(k,val)=>{const i=tr.querySelector(`[data-flow-field="${k}"]`);if(i)i.value=val;};
     set('phone',f.phone||'');set('weight',f.weight||'');
     const ci=tr.querySelector('input[list="petNamesList"]');if(ci)ci.value=f.customer;
+    const sm=ci&&ci.parentElement?ci.parentElement.querySelector('small'):null;if(sm)sm.textContent=[pet.species,pet.breed].filter(Boolean).join(' · ');
   }
+}
+function flowFormPetChange(value){
+  const form=document.getElementById('bizForm'),hint=document.getElementById('flowPetHint');
+  if(!form)return;
+  const v=String(value||'').trim();
+  if(!v){if(hint)hint.textContent='选择宠物后自动带出电话、体重、类型和品种';return;}
+  const pet=findPetByText(v);
+  if(!pet){if(hint)hint.textContent='档案中没有匹配的宠物，保存后会自动新增客户/宠物档案';return;}
+  const owner=byId('customers',pet.customerId)||{};
+  const custEl=form.querySelector('[name="customer"]'),phoneEl=form.querySelector('[name="phone"]'),weightEl=form.querySelector('[name="weight"]');
+  if(custEl)custEl.value=(owner.name?owner.name+' / ':'')+pet.name;
+  if(phoneEl&&owner.phone)phoneEl.value=owner.phone;
+  if(weightEl&&pet.weight){weightEl.value=pet.weight;calcFlowPrice();}
+  if(hint){const meta=[pet.species,pet.breed].filter(Boolean).join(' · ');hint.textContent='已带出：'+(owner.name||'未登记客户')+(owner.phone?' · '+owner.phone:'')+(pet.weight?' · '+pet.weight+'kg':'')+(meta?' · '+meta:'')+(pet.note?' · 备注：'+pet.note:'');}
 }
 function renderFlow(){
   flowPetOptions();
@@ -1052,9 +1068,10 @@ function ufDiscount(id,v,el){
 function addFlow(){
   openBizModal('记一笔流水',`<form id="bizForm" onsubmit="event.preventDefault();saveNewFlow()"><div class="form-grid">
     <label class="field"><span>日期 *</span><input class="cell" type="date" name="date" value="${localDate()}"></label>
-    <label class="field"><span>客户 / 宠物</span><input class="cell" list="petNamesList" name="customer" placeholder="如「张女士 / 豆豆」，找不到会自动建档"></label>
+    <label class="field"><span>客户 / 宠物</span><input class="cell" list="petNamesList" name="customer" placeholder="如「张女士 / 豆豆」，找不到会自动建档" onchange="flowFormPetChange(this.value)"></label>
     <label class="field"><span>电话</span><input class="cell" name="phone" placeholder="选填"></label>
     <label class="field"><span>体重(kg)</span><input class="cell num" type="number" step="0.1" name="weight" placeholder="分档项目必填" oninput="calcFlowPrice()"></label>
+    <div class="field wide note" id="flowPetHint">选择宠物后自动带出电话、体重、类型和品种</div>
     <label class="field wide"><span>服务项目 *</span><select class="cell" name="service" required onchange="calcFlowPrice()">${opts(flowServiceTemplates(),'','请选择项目')}</select></label>
     <label class="field"><span>折扣（折）</span><input class="cell num" type="number" min="0" max="10" step="0.1" name="discount" value="10" oninput="calcFlowPrice()"></label>
     <div class="field wide note" id="flowOrigHint">选择服务项目并输入体重后，自动按价目表取价。</div>
