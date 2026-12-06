@@ -559,6 +559,14 @@ function breakeven(){const p=S.params,pa=priceTableAvg(),ft=fixedTotal(),am=avgM
 function flowsOn(date){return liveFlows().filter(f=>f.date===date).slice().sort((a,b)=>(b._ts||0)-(a._ts||0));}
 function flowTotals(list){const t={wash:0,goods:0,board:0,pickup:0,material:0};list.forEach(f=>{t.wash=money(t.wash+num(f.wash));t.goods=money(t.goods+num(f.goods));t.board=money(t.board+num(f.board));t.pickup=money(t.pickup+num(f.pickup));t.material=money(t.material+num(f.material));});t.total=money(t.wash+t.goods+t.board+t.pickup);return t;}
 function revenueOn(date){return flowTotals(flowsOn(date)).total;}
+function dayProfit(date){
+  const ft=flowTotals(flowsOn(date));
+  let productCost=0;active('orders').forEach(o=>{if(o.date===date)productCost=money(productCost+orderAmounts(o).productCost);});
+  const commission=money(sumBy(active('commissions').filter(c=>c.date===date),c=>c.amount)+sumBy(flowGroomComms(monthOf(date)).filter(c=>c.date===date),c=>c.amount));
+  const fixedDay=money(fixedTotal()/(num(S.params.days)||30));
+  const cost=money(ft.material+productCost+commission+fixedDay);
+  return{rev:ft.total,cost,net:money(ft.total-cost),fixedDay,material:ft.material,productCost,commission};
+}
 function prepaidOn(date){return sumBy(active('memberTxns').filter(x=>x.date===date&&['recharge','recharge_reverse','card_sale','card_sale_reverse'].includes(x.type)),x=>x.amount);}
 function lowStock(){return active('products').filter(p=>stockQty(p.id)<=num(p.minStock));}
 function dueCare(){const end=localDate(new Date(Date.now()+30*86400000));return active('careEvents').filter(e=>e.nextDate&&e.nextDate<=end&&byId('pets',e.petId)).sort((a,b)=>a.nextDate.localeCompare(b.nextDate));}
@@ -999,8 +1007,6 @@ function renderOverview(){
   const totRev=sum('total',act),totDirect=sum('direct',act),totGross=sum('gross',act),totFixed=sum('ft',act),totNet=sum('net',act);
   const avgM=weightedMargin(act.filter(r=>r.total!==0));
   const latest=act.length?act[act.length-1]:null,lossMonths=act.filter(r=>r.net<0),be=breakeven();
-  const heroCls=act.length==0?'idle':totNet>=0?'good':'bad';
-  const statusTxt=act.length==0?'暂无数据':totNet>=0?'整体盈利 🎉':'稳扎稳打 · 继续加油 💪';
   const maxAbs=Math.max(1,...act.map(r=>Math.abs(r.net)));
   const bars=act.map(r=>{const w=Math.round(Math.abs(r.net)/maxAbs*100),col=r.net>=0?'var(--good)':'var(--mild)';
     return `<div class="flex items-center gap-2 mb-2"><div style="width:60px;font-size:12px;color:var(--ink-2)">${r.m}</div>
@@ -1011,6 +1017,9 @@ function renderOverview(){
     <td>${r.result===''?'—':`<span class="pill ${r.result==='盈利'?'g':'b'}">${r.result==='盈利'?'盈利':'待提升'}</span>`}</td></tr>`).join('');
   const kpi=(label,val,cf,color,ic)=>`<div class="kpi"><div class="ic">${ic}</div><div class="v" style="color:${color}"><span data-cu="${val===''?'NaN':val}" data-cf="${cf}"></span></div><div class="l">${label}</div></div>`;
   const today=localDate(),todayAps=active('appointments').filter(a=>(a.start||'').slice(0,10)===today&&a.status!=='已取消'),hotMap={};
+  const daily=dayProfit(today);
+  const heroCls=daily.rev===0?'idle':daily.net>=0?'good':'bad';
+  const statusTxt=daily.rev===0?'今天还没开单 🌿':daily.net>=0?'今日盈利 🎉':'稳扎稳打 · 继续加油 💪';
   active('orders').forEach(o=>(o.items||[]).filter(i=>i.kind!=='product').forEach(i=>hotMap[i.name]=money((hotMap[i.name]||0)+orderLineNet(o,i))));
   const hot=Object.entries(hotMap).sort((a,b)=>b[1]-a[1]).slice(0,5),low=lowStock();
   const ovTodayOrders=active('orders').filter(o=>o.date===today&&o.kind!=='refund'&&o.status==='已完成');
@@ -1018,14 +1027,14 @@ function renderOverview(){
   document.getElementById('ovBody').innerHTML=`
     <div class="hero ${heroCls} mb-4 anim">
       <div class="flex items-center justify-between flex-wrap gap-3" style="position:relative;z-index:1">
-        <div><div style="font-size:13px;opacity:.9;margin-bottom:6px">累计净利润（${act.length} 个营业月）</div>
-          <div class="big-num"><span data-cu="${act.length?totNet:'NaN'}" data-cf="signed"></span></div></div>
+        <div><div style="font-size:13px;opacity:.9;margin-bottom:6px">今日净利润 · ${today}</div>
+          <div class="big-num"><span data-cu="${daily.net}" data-cf="signed"></span></div></div>
         <div class="hero-pets" aria-hidden="true">
           <div class="pet-bubble"><svg viewBox="0 0 120 120"><use href="#pet-dog"/></svg></div>
           <div class="pet-bubble cat"><svg viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div>
         </div>
         <div class="text-right"><span class="pill" style="background:rgba(255,255,255,.25);color:#fff">${statusTxt}</span>
-          <div style="font-size:12px;opacity:.92;margin-top:8px">累计营收 ¥${fmt(totRev)} · 累计成本 ¥${fmt(totDirect+totFixed)}</div><div style="font-size:13px;opacity:.95;margin-top:10px;max-width:440px">🐾 ${esc(todayMotivation)}</div></div>
+          <div style="font-size:12px;opacity:.92;margin-top:8px">今日营收 ¥${fmt(daily.rev)} · 今日成本 ¥${fmt(daily.cost)}<span style="opacity:.8">（含固定成本日摊 ¥${fmt(daily.fixedDay)}）</span></div><div style="font-size:13px;opacity:.95;margin-top:10px;max-width:440px">🐾 ${esc(todayMotivation)}</div></div>
       </div>
     </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -1055,7 +1064,11 @@ function renderOverview(){
     :`<div class="card p-10 text-center note anim"><div class="empty-pets" aria-hidden="true"><svg class="dog" viewBox="0 0 120 120"><use href="#pet-dog"/></svg><svg class="cat" viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div><div style="font-size:16px;font-weight:700;color:var(--ink-2);margin-bottom:5px">还没有营业数据</div>员工在「每日流水」录入后，这里会自动生成全店盈亏总览。</div>`}
     ${lossMonths.length?`<div class="card p-4 mt-4 anim" style="background:var(--mild-soft);border-color:#efdcc2">
       <div class="font-bold" style="color:var(--mild)">🌱 经营小提醒</div>
-      <div class="note mt-1">${lossMonths.map(r=>r.m+'（'+fmt(r.net)+'）').join('、')} 暂时还没到保本点，别太着急，经营本来就有起伏。可以从减少耗材浪费、错峰排班、多推洗护和用品慢慢来。</div></div>`:''}`;
+      <div class="note mt-1">${lossMonths.map(r=>r.m+'（'+fmt(r.net)+'）').join('、')} 暂时还没到保本点，别太着急，经营本来就有起伏。可以从减少耗材浪费、错峰排班、多推洗护和用品慢慢来。</div></div>`:''}
+    <div class="card p-4 sm:p-5 mt-4 anim" style="background:linear-gradient(135deg,#eef7f4,#f8f3ea);border:1px solid var(--line)">
+      <div class="toolbar mb-1"><div class="font-bold">累计经营 · 自 ${LEDGER_START} 起</div><span class="note">${act.length} 个营业月</span></div>
+      <div class="flex items-end gap-3 flex-wrap"><div class="big-num" style="color:${act.length?(totNet>=0?'var(--good)':'var(--mild)'):'var(--ink-1)'}">${act.length?(totNet>=0?'+':'')+fmt(totNet):'—'}</div><div class="note" style="padding-bottom:8px">累计净利润</div><div class="note flex-1 text-right" style="padding-bottom:8px">累计营收 ¥${fmt(totRev)} · 累计成本 ¥${fmt(totDirect+totFixed)}</div></div>
+    </div>`;
   animateCu(document.getElementById('ovBody'));
   requestAnimationFrame(()=>document.querySelectorAll('#ovBody .bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'));
 }
