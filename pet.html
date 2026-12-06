@@ -190,6 +190,7 @@
 
   <section id="sec-overview" class="hidden"><div id="ovBody"></div></section>
   <section id="sec-today" class="hidden"><div id="todayBody"></div></section>
+  <section id="sec-priceList" class="hidden"><div id="priceListBody"></div></section>
   <section id="sec-customers" class="hidden"><div id="customersBody"></div></section>
   <section id="sec-appointments" class="hidden"><div id="appointmentsBody"></div></section>
   <section id="sec-pos" class="hidden"><div id="posBody"></div></section>
@@ -342,10 +343,37 @@ function makeRec(o={}){return Object.assign({id:uid(),_ts:nowTs(),_del:false},o)
 function blankLedger(){return{board:0,matWash:0,matBoard:0,matOther:0};}
 function defaultLedger(){const o={};BASE_MONTHS.forEach(m=>o[m]=blankLedger());return o;}
 function defaultParams(){return{rent:1800,water:1200,salaryMM:4000,salaryStaff:4000,otherFixed:300,priceSmall:55,priceLarge:95,priceBoard:80,priceGoods:60,ratioWash:.85,ratioBoard:0,ratioGoods:.15,days:30};}
-function defaultServices(){return[
-  makeRec({_ts:0,id:'svc-wash-small',name:'小/中型犬洗护',category:'洗护',price:55,cost:5,commissionRate:.1}),
-  makeRec({_ts:0,id:'svc-wash-large',name:'大型犬/精洗',category:'洗护',price:95,cost:10,commissionRate:.1}),
-  makeRec({_ts:0,id:'svc-board',name:'宠物寄养（每天）',category:'寄养',price:80,cost:8,commissionRate:.05})];}
+/* ===== 门店价格表：展示页与服务目录共用同一份数据 ===== */
+const PRICE_DATA=[
+ {kind:'table',id:'dogGroom',title:'🐶 狗狗美容洗护',firstCol:'体重(kg)',wide:true,cols:['基础洗护','精致洗护','剃毛','美容剃剪','美容精剪'],rate:.1,catFor:ci=>ci<2?'洗护':'美容',name:(c,t)=>'狗狗'+c+'·'+t+'kg',
+   rows:[['0-3',40,60,80,128,178],['3-6',50,70,100,158,198],['6-10',60,80,120,188,238],['10-15',70,90,140,238,298],['15-20',90,110,160,288,358],['20-25',110,130,200,'面议','面议'],['25-30',130,150,220,'面议','面议'],['30-35','面议','面议',260,'面议','面议'],['>35','面议','面议','面议','面议','面议']]},
+ {kind:'table',id:'dogSpa',title:'💆 狗狗死海泥定制SPA皮毛调理',firstCol:'体重',cols:['短毛','长毛'],cat:'美容',rate:.1,name:(c,t)=>'狗狗SPA·'+c+t,
+   rows:[['0-3kg',128,148],['3-5kg',158,178],['5-7kg',188,208],['>7kg','面议','面议']]},
+ {kind:'table',id:'catSpa',title:'💆 猫咪死海泥定制SPA皮毛调理',firstCol:'体重',cols:['短毛','长毛'],cat:'美容',rate:.1,name:(c,t)=>'猫咪SPA·'+c+t,
+   rows:[['0-3kg',208,228],['3-5kg',258,278],['5-7kg',308,328],['>7kg','面议','面议']]},
+ {kind:'kv',id:'extra',title:'✂️ 贴心服务',cat:'其他服务',rate:.1,name:k=>k,items:[['刷牙',10],['修甲',10],['采耳',10],['开结','1元/分钟'],['药浴','30元起'],['贵宾脚',20],['祛底绒',50],['起居部护理',20],['眼部护理',20],['局部修剪',30],['起桥肛门囊',15],['局部/全身法油','30元起']]},
+ {kind:'table',id:'catWash',title:'🐱 猫猫洗护',firstCol:'体重(KG)',wide:true,cols:['基础洗护·短毛','基础洗护·长毛','精致洗护·短毛','精致洗护·长毛','剃毛'],rate:.1,catFor:ci=>ci===4?'美容':'洗护',name:(c,t)=>'猫咪'+c+'·'+t+'kg',
+   rows:[['0-3',100,120,140,160,180],['3-5',120,140,160,180,180],['5-7',140,170,200,210,220],['>7',170,190,220,250,220]]},
+ {kind:'kv',id:'visit',title:'🚪 上门喂养 / 代遛',cat:'寄养',rate:.05,name:k=>k,note:'每多一只按门店加收，实际以与客人确认为准。',items:[['猫咪到家喂养（次/只）',50],['狗狗喂养代遛（次/只）',60]]},
+ {kind:'table',id:'dogBoard',title:'🏠 店内寄养 · 狗狗',firstCol:'体重(kg)',cols:['单笼寄养','家庭散养'],cat:'寄养',rate:.05,name:(c,t)=>'狗狗'+c+'·'+t+'kg',
+   rows:[['0-5',80,90],['5-10',90,100],['10-15',110,120],['15-20',130,140]]},
+ {kind:'table',id:'catBoard',title:'🏠 店内寄养 · 猫咪',firstCol:'体重(kg)',cols:['普通笼养','猫别墅'],cat:'寄养',rate:.05,name:(c,t)=>'猫咪'+c+'·'+t+'kg',
+   rows:[['0-3',60,80],['3-6',60,80],['6-10',60,100]]},
+];
+function priceCat(b,ci){return typeof b.catFor==='function'?b.catFor(ci):(b.cat||'洗护');}
+function catalogFromPrice(){
+  const out=[],slug=s=>String(s).replace(/\s+/g,'').replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g,'');
+  const add=(name,cat,price,rate)=>{const p=num(price);if(p<=0)return;out.push(makeRec({_ts:0,id:'svc-'+slug(name),name,category:cat,price:p,cost:Math.max(3,Math.round(p*0.1)),commissionRate:rate||0.1}));};
+  PRICE_DATA.forEach(b=>{if(b.kind==='table'){b.rows.forEach(r=>{const t=r[0];b.cols.forEach((c,ci)=>add(b.name(c,t),priceCat(b,ci),r[ci+1],b.rate));});}else{b.items.forEach(([k,v])=>add(b.name(k),b.cat,v,b.rate));}});
+  return out;
+}
+function defaultServices(){return catalogFromPrice();}
+function seedPriceList(){
+  if(num(S._fieldTs&&S._fieldTs.priceListV2)>0)return;
+  const have=new Set((S.serviceCatalog||[]).map(x=>x.id));let added=0;
+  catalogFromPrice().forEach(rec=>{if(!have.has(rec.id)){S.serviceCatalog.push(rec);have.add(rec.id);added++;}});
+  S._fieldTs=S._fieldTs||{};S._fieldTs.priceListV2=nowTs();saveLocal();if(added)changed();
+}
 function defaultState(){return{schemaVersion:SCHEMA_VERSION,params:defaultParams(),flows:[],customers:[],pets:[],careEvents:[],appointments:[],serviceCatalog:defaultServices(),orders:[],products:[],stockMoves:[],memberTxns:[],memberCards:[],cardTxns:[],commissions:[],ledger:defaultLedger(),manualMargin:'',staffList:DEFAULT_STAFF.slice(),_fieldTs:{params:{},ledger:{},manualMargin:0,staffList:0}};}
 function migrateState(raw){
   const d=defaultState(),r=raw&&typeof raw==='object'?raw:{};
@@ -356,7 +384,6 @@ function migrateState(raw){
   d._fieldTs=Object.assign({params:{},ledger:{},manualMargin:0,staffList:0},r._fieldTs||{});d._fieldTs.params=Object.assign({},r._fieldTs&&r._fieldTs.params);d._fieldTs.ledger=Object.assign({},r._fieldTs&&r._fieldTs.ledger);
   return d;
 }
-let S=loadLocal();
 function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LKEY));if(d&&d.params&&Array.isArray(d.flows))return migrateState(d);}catch(e){}return defaultState();}
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(S));}catch(e){}}
 function changed(){saveRevision++;saveLocal();queueSave();}
@@ -368,6 +395,7 @@ const fmt=n=>(n===''||n==null||isNaN(n))?'—':Math.round(n).toLocaleString('zh-
 const fmt1=n=>(n===''||n==null||isNaN(n))?'—':(Math.round(n*10)/10).toLocaleString('zh-CN');
 const pct=n=>(n===''||n==null||isNaN(n))?'—':(n*100).toFixed(1)+'%';
 const money=v=>Math.round((num(v)+Number.EPSILON)*100)/100;
+let S=loadLocal();seedPriceList();
 function monthOf(d){if(!d)return '';const t=new Date(d);if(isNaN(t))return '';const m=t.getMonth()+1;return t.getFullYear()+'-'+(m<10?'0':'')+m;}
 function localDate(input){const d=input===undefined?new Date():(input instanceof Date?input:new Date(input));const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`;}
 function localDateTime(d=new Date()){return localDate(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
@@ -379,7 +407,7 @@ function allMonths(){const s=new Set(BASE_MONTHS);liveFlows().forEach(f=>{const 
 function emptyBox(text){return `<div class="empty"><div class="empty-pets" aria-hidden="true"><svg class="dog" viewBox="0 0 120 120"><use href="#pet-dog"/></svg><svg class="cat" viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div>${esc(text)}</div>`;}
 function toast(msg){const box=document.getElementById('toastBox');box.innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>box.innerHTML='',2800);}
 function openBizModal(title,body,wide=false){const c=document.getElementById('bizModalCard');c.style.maxWidth=wide?'860px':'680px';c.innerHTML=`<div class="flex items-center gap-3 mb-4"><div class="text-lg font-bold flex-1">${esc(title)}</div><button class="del" onclick="closeBizModal()" aria-label="关闭">✕</button></div>${body}`;document.getElementById('bizModal').classList.remove('hidden');}
-function closeBizModal(){document.getElementById('bizModal').classList.add('hidden');document.getElementById('bizModalCard').innerHTML='';posDraft=null;}
+function closeBizModal(){document.getElementById('bizModal').classList.add('hidden');document.getElementById('bizModalCard').innerHTML='';posDraft=null;flushPendingRender();}
 function fd(name){const f=document.getElementById('bizForm');return f?String(new FormData(f).get(name)||'').trim():'';}
 function modalFooter(ok='保存',fn=''){return `<div class="flex gap-2 mt-5"><button type="button" class="btn btn-accent flex-1 justify-center" ${fn?`onclick="${fn}"`:''}>${esc(ok)}</button><button type="button" class="btn" onclick="closeBizModal()">取消</button></div>`;}
 /* ===== 温馨删除确认 ===== */
@@ -449,7 +477,7 @@ function closePwd(){document.getElementById('pwdModal').classList.add('hidden');
 function tryLogin(){if(document.getElementById('pwdInput').value===getPwd()){boss=true;localStorage.setItem('pet_boss','1');closePwd();cur='overview';applyRole();}else document.getElementById('pwdErr').textContent='密码错误，请重试';}
 function logout(){boss=false;localStorage.removeItem('pet_boss');cur='today';applyRole();}
 function changePwd(){const v=document.getElementById('pwdChange').value.trim();if(!v){toast('请输入新密码');return;}localStorage.setItem('pet_boss_pwd',v);document.getElementById('pwdChange').value='';toast('老板密码已修改');}
-const TABS=[['overview','经营总览',1],['today','今日工作',0],['customers','客户宠物',0],['appointments','预约排班',0],['pos','开单收银',0],['flow','每日流水',0],['members','会员账务',1],['inventory','采购库存',1],['commissions','提成报表',1],['ledger','月度台账',1],['breakeven','保本测算',1],['params','参数与备份',1]];
+const TABS=[['overview','经营总览',1],['today','今日工作',0],['priceList','价格表',0],['customers','客户宠物',0],['appointments','预约排班',0],['pos','开单收银',0],['flow','每日流水',0],['members','会员账务',1],['inventory','采购库存',1],['commissions','提成报表',1],['ledger','月度台账',1],['breakeven','保本测算',1],['params','参数与备份',1]];
 const SECTIONS=TABS.map(t=>t[0]);
 function applyRole(){
   document.getElementById('tabs').innerHTML=TABS.filter(t=>boss||!t[2]).map(t=>`<div class="tab ${cur===t[0]?'active':''}" data-t="${t[0]}" onclick="go('${t[0]}')">${t[1]}</div>`).join('');
@@ -463,8 +491,11 @@ function applyRole(){
 /* ===== 路由 ===== */
 let cur=boss?'overview':'today';
 const view={customerQuery:'',appointmentStatus:'全部',memberQuery:'',commissionMonth:monthOf(localDate()),orderQuery:''};
+const MOTIVATIONS=['每一只毛孩子的干净笑容，都是今天最棒的成绩单。','把每一次洗护都做成作品，客人自然会再来。','今天的努力，是明天店里排队的底气。','细心一点、温柔一点，口碑就多一点。','小店的温度，藏在每一次吹干和梳毛里。','别小看琐碎的日常，它们拼起来就是一家好店。','宠物不会说话，但摇尾巴就是最好的评价。','把平凡的一天，打理成闪闪发光的样子。','干净的不只是宠物，还有我们做事的态度。','慢慢来比较快——服务到位，生意自然来。','认真对待每一团小毛球，好运也会毛茸茸。','今天也要做让毛孩子期待来的那家店。'];
+function pickMotivation(){try{const last=+localStorage.getItem('pet_moti_idx')||-1;let i;do{i=Math.floor(Math.random()*MOTIVATIONS.length);}while(i===last&&MOTIVATIONS.length>1);localStorage.setItem('pet_moti_idx',String(i));return MOTIVATIONS[i];}catch(e){return MOTIVATIONS[0];}}
+let todayMotivation=pickMotivation();
 function go(t){if(!SECTIONS.includes(t))return;cur=t;document.querySelectorAll('#tabs .tab').forEach(e=>e.classList.toggle('active',e.dataset.t===t));SECTIONS.forEach(x=>{const el=document.getElementById('sec-'+x);if(el)el.classList.toggle('hidden',x!==t);});render();}
-function render(){const fn={overview:renderOverview,today:renderToday,customers:renderCustomers,appointments:renderAppointments,pos:renderPos,flow:renderFlow,members:renderMembers,inventory:renderInventory,commissions:renderCommissions,ledger:renderLedger,breakeven:renderBreakeven,params:renderParams}[cur];if(fn)fn();}
+function render(){const fn={overview:renderOverview,today:renderToday,priceList:renderPriceList,customers:renderCustomers,appointments:renderAppointments,pos:renderPos,flow:renderFlow,members:renderMembers,inventory:renderInventory,commissions:renderCommissions,ledger:renderLedger,breakeven:renderBreakeven,params:renderParams}[cur];if(fn)fn();}
 
 /* ===== 提成报表与数据导出 ===== */
 function renderCommissions(){
@@ -620,14 +651,37 @@ function appointmentActions(a){
 function renderToday(){
   const today=localDate(),aps=active('appointments').filter(a=>(a.start||'').slice(0,10)===today).sort((a,b)=>a.start.localeCompare(b.start));
   const done=aps.filter(a=>a.status==='已完成').length,relevant=aps.filter(a=>a.status!=='已取消').length,care=dueCare(),low=lowStock();
+  const todayOrders=active('orders').filter(o=>o.date===today&&o.kind!=='refund'&&o.status==='已完成');
+  const isWashItem=i=>i.kind!=='product'&&(i.category==='洗护'||i.category==='美容'||/洗护|SPA|精洗|基础|药浴|清洗|美容/.test(i.name||''));
+  const washByStaff={};todayOrders.forEach(o=>(o.items||[]).forEach(i=>{if(!isWashItem(i)||!i.staff)return;washByStaff[i.staff]=(washByStaff[i.staff]||0)+num(i.qty);}));
+  const staffWashRows=Object.entries(washByStaff).sort((a,b)=>b[1]-a[1]),totalWash=staffWashRows.reduce((a,x)=>a+x[1],0);
   const apHtml=aps.length?aps.map(a=>`<div class="biz-item"><div class="flex gap-2 items-start"><div class="flex-1"><b>${esc(a.service||'到店服务')}</b><div class="note mt-1">${dateTimeText(a.start)}–${dateTimeText(a.end).slice(-5)} · ${esc(customerName(a.customerId))} / ${esc(petName(a.petId))}</div><div class="note">员工：${esc(a.staff||'未分配')}</div></div><span class="status ${a.status==='已完成'?'ok':a.status==='已取消'?'bad':'warn'}">${esc(a.status)}</span></div>${appointmentActions(a)}</div>`).join(''):emptyBox('今天还没有预约，可从“预约排班”新建');
   document.getElementById('todayBody').innerHTML=`
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">${kpiCard('今日营收',revenueOn(today),'money','var(--brand1)','¥')}${kpiCard('今日预约',aps.length,'int','var(--brand2)','约')}${kpiCard('预约完成率',relevant?done/relevant:'','pct','var(--auto)','✓')}${kpiCard('30天内护理提醒',care.length,'int',care.length?'var(--amber)':'var(--good)','♡')}</div>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">${kpiCard('今日营收',revenueOn(today),'money','var(--brand1)','¥')}${kpiCard('今日预约',aps.length,'int','var(--brand2)','约')}${kpiCard('预约完成率',relevant?done/relevant:'','pct','var(--auto)','✓')}${kpiCard('今日洗护单数',totalWash,'int','var(--brand1)','洗')}${kpiCard('30天内护理提醒',care.length,'int',care.length?'var(--amber)':'var(--good)','♡')}</div>
+    <div class="card p-3 mb-4 anim" style="background:linear-gradient(135deg,#e9f7f3,#eaf1ff);border:1px solid var(--line)"><div class="flex items-center gap-2"><span style="font-size:18px">🐾</span><span class="text-sm" style="color:var(--ink-2)">${esc(todayMotivation)}</span></div></div>
     <div class="card p-4 mb-4 anim"><div class="toolbar mb-0"><div class="font-bold flex-1">快速开始</div><button class="btn btn-accent" onclick="newOrder()">开单收银</button><button class="btn" onclick="openAppointmentForm()">新建预约</button><button class="btn" onclick="openCustomerForm()">新增客户</button><button class="btn" onclick="addFlow()">快速记一笔</button></div></div>
     <div class="grid lg:grid-cols-2 gap-4"><div class="card p-4 anim"><div class="font-bold mb-3">今日预约与待完成服务</div><div class="space-y-3">${apHtml}</div></div>
-    <div class="space-y-4"><div class="card p-4 anim"><div class="font-bold mb-2">疫苗 / 驱虫 / 洗护提醒</div>${care.length?care.slice(0,8).map(e=>`<div class="metric-line"><span>${esc(petName(e.petId))} · ${esc(e.type)}<small class="note block">客户：${esc(customerName((byId('pets',e.petId)||{}).customerId))}</small></span><b style="color:${e.nextDate<today?'var(--bad)':'var(--ink-2)'}">${esc(e.nextDate)}${e.nextDate<today?'（已逾期）':''}</b></div>`).join(''):'<div class="note">近30天暂无到期护理</div>'}</div>
+    <div class="space-y-4"><div class="card p-4 anim"><div class="font-bold mb-2">今日员工洗护量</div>${staffWashRows.length?staffWashRows.map(([n,c])=>'<div class="metric-line"><span>'+esc(n)+'</span><b>'+fmt1(c)+' 只</b></div>').join(''):'<div class="note">完成洗护订单后自动统计</div>'}</div><div class="card p-4 anim"><div class="font-bold mb-2">疫苗 / 驱虫 / 洗护提醒</div>${care.length?care.slice(0,8).map(e=>`<div class="metric-line"><span>${esc(petName(e.petId))} · ${esc(e.type)}<small class="note block">客户：${esc(customerName((byId('pets',e.petId)||{}).customerId))}</small></span><b style="color:${e.nextDate<today?'var(--bad)':'var(--ink-2)'}">${esc(e.nextDate)}${e.nextDate<today?'（已逾期）':''}</b></div>`).join(''):'<div class="note">近30天暂无到期护理</div>'}</div>
     <div class="card p-4 anim"><div class="font-bold mb-2">库存预警</div>${low.length?low.map(p=>`<div class="metric-line"><span>${esc(p.name)}</span><b style="color:var(--bad)">余 ${fmt1(stockQty(p.id))} / 下限 ${fmt1(p.minStock)}</b></div>`).join(''):'<div class="note">暂无低库存商品</div>'}</div></div></div>`;
   animateCu(document.getElementById('todayBody'));
+}
+
+/* ===== 价格表展示 ===== */
+function renderPriceList(){
+  const cell=v=>typeof v==='number'?`<b class="money">¥${fmt(v)}</b>`:`<span style="color:var(--amber);font-weight:700">${esc(v)}</span>`;
+  const blocks=PRICE_DATA.map(b=>{
+    let body='',head='';
+    if(b.kind==='table'){
+      head=`<tr><th class="l">${esc(b.firstCol)}</th>${b.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>`;
+      body=b.rows.map(r=>`<tr><td class="l">${esc(r[0])}</td>${r.slice(1).map(v=>`<td class="auto">${cell(v)}</td>`).join('')}</tr>`).join('');
+    } else {
+      body=b.items.map(([k,v])=>`<tr><td class="l">${esc(k)}</td><td class="auto">${typeof v==='number'?'<b class="money">¥'+fmt(v)+'</b>':esc(v)}</td></tr>`).join('');
+    }
+    const table=b.kind==='table'?`<table><thead>${head}</thead><tbody>${body}</tbody></table>`:`<table><tbody>${body}</tbody></table>`;
+    return `<div class="card p-4 anim ${b.wide?'md:col-span-2':''}"><div class="font-bold mb-2">${esc(b.title)}</div><div class="tbl-scroll">${table}</div>${b.note?`<div class="note mt-2">${esc(b.note)}</div>`:''}</div>`;
+  }).join('');
+  document.getElementById('priceListBody').innerHTML=`<div class="card p-4 sm:p-5 mb-4 anim" style="background:linear-gradient(135deg,#fff7ed,#eef6ff);border:1px solid var(--line)"><div class="flex items-center gap-2"><span style="font-size:18px">📋</span><div><div class="font-bold">门店价格表</div><div class="note">按体重分档报价，员工查阅参考；实际收费以与客人确认为准。标「面议」的项目，开单时请手工录入价格。</div></div></div></div><div class="grid md:grid-cols-2 gap-4">${blocks}</div>`;
+  animateCu(document.getElementById('priceListBody'));
 }
 
 /* ===== 客户、宠物与护理记录 ===== */
@@ -683,7 +737,7 @@ function renderOverview(){
           <div class="pet-bubble cat"><svg viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div>
         </div>
         <div class="text-right"><span class="pill" style="background:rgba(255,255,255,.25);color:#fff">${statusTxt}</span>
-          <div style="font-size:12px;opacity:.92;margin-top:8px">累计营收 ¥${fmt(totRev)} · 累计成本 ¥${fmt(totDirect+totFixed)}</div></div>
+          <div style="font-size:12px;opacity:.92;margin-top:8px">累计营收 ¥${fmt(totRev)} · 累计成本 ¥${fmt(totDirect+totFixed)}</div><div style="font-size:13px;opacity:.95;margin-top:10px;max-width:440px">🐾 ${esc(todayMotivation)}</div></div>
       </div>
     </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -844,7 +898,7 @@ function mergeStates(local,cloud){
   ENTITY_KEYS.forEach(k=>out[k]=mergeRecords(l[k],c[k]));
   Object.keys(out.params).forEach(k=>{const lt=num(l._fieldTs.params[k]),ct=num(c._fieldTs.params[k]);out.params[k]=lt>ct||c.params[k]===undefined?l.params[k]:c.params[k];out._fieldTs.params[k]=Math.max(lt,ct);});
   const months=new Set([...Object.keys(l.ledger),...Object.keys(c.ledger)]);months.forEach(m=>{out.ledger[m]=out.ledger[m]||blankLedger();out._fieldTs.ledger[m]=out._fieldTs.ledger[m]||{};Object.keys(blankLedger()).forEach(k=>{const lt=num(l._fieldTs.ledger[m]&&l._fieldTs.ledger[m][k]),ct=num(c._fieldTs.ledger[m]&&c._fieldTs.ledger[m][k]);out.ledger[m][k]=lt>ct||(c.ledger[m]||{})[k]===undefined?(l.ledger[m]||{})[k]:(c.ledger[m]||{})[k];out._fieldTs.ledger[m][k]=Math.max(lt,ct);});});
-  ['manualMargin','staffList'].forEach(k=>{const lt=num(l._fieldTs[k]),ct=num(c._fieldTs[k]);out[k]=lt>ct?clone(l[k]):clone(c[k]);out._fieldTs[k]=Math.max(lt,ct);});return out;
+  ['manualMargin','staffList'].forEach(k=>{const lt=num(l._fieldTs[k]),ct=num(c._fieldTs[k]);out[k]=lt>ct?clone(l[k]):clone(c[k]);out._fieldTs[k]=Math.max(lt,ct);});out._fieldTs.priceListV2=Math.max(num(l._fieldTs.priceListV2)||0,num(c._fieldTs.priceListV2)||0)||undefined;return out;
 }
 async function readRemote(){if(!sb)throw new Error('尚未连接云端');const {data,error}=await sb.from(TABLE).select('data,updated_at').eq('workspace_id',WS).maybeSingle();if(error)throw error;return{state:data&&data.data?data.data:null,version:data&&data.updated_at?data.updated_at:null,time:data&&data.updated_at?new Date(data.updated_at).getTime():0};}
 async function writeRemote(state,version){
@@ -862,16 +916,20 @@ async function transact(mutator){
   const run=(async()=>{saving=true;badge('syncing','安全提交中…');try{for(let attempt=0;attempt<4;attempt++){const remote=await readRemote(),base=mergeStates(S,remote.state);S=base;const candidate=clone(base);S=candidate;let result;try{result=mutator();}catch(e){S=base;saveLocal();throw e;}let written;try{written=await writeRemote(candidate,remote.version);}catch(e){S=base;saveLocal();throw e;}if(!written){S=base;saveLocal();continue;}S=mergeStates(S,candidate);lastCloudVersion=written.version;lastCloudTime=written.time;lastSaveTs=written.version;saveLocal();badge('online','已同步');return result;}throw new Error('云端版本冲突较多，本次未提交，请重试');}catch(e){badge('error',e.message||'提交失败');throw e;}finally{saving=false;}})();syncPromise=run;try{return await run;}finally{if(syncPromise===run)syncPromise=null;}
 }
 function subscribe(){if(!sb)return;sbChannel=sb.channel('pet-sync').on('postgres_changes',{event:'*',schema:'public',table:TABLE,filter:'workspace_id=eq.'+WS},p=>{if(p.eventType==='DELETE')return;const nd=p.new&&p.new.data,cts=p.new&&p.new.updated_at;if(cts&&lastSaveTs===cts){lastSaveTs=null;return;}if(nd&&!isRemote&&!saving&&!saveTimer)applyRemote(nd,cts);}).subscribe();}
-function applyRemote(d,version){if(!d||!d.params)return;isRemote=true;S=mergeStates(S,d);saveLocal();lastCloudTime=version?new Date(version).getTime():Date.now();lastCloudVersion=version||lastCloudVersion;isRemote=false;const ae=document.activeElement,editing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modalOpen=!document.getElementById('bizModal').classList.contains('hidden');if(!editing&&!modalOpen)render();badge('online','已同步');}
+let pendingRender=false;function flushPendingRender(){if(pendingRender){pendingRender=false;render();}}
+function refreshFromFocus(){if(!sb||!firstSync)return;readRemote().then(r=>{if(r&&r.state&&r.time>lastCloudTime)applyRemote(r.state,r.version);else render();}).catch(()=>{});}
+function applyRemote(d,version){if(!d||!d.params)return;isRemote=true;S=mergeStates(S,d);seedPriceList();saveLocal();lastCloudTime=version?new Date(version).getTime():Date.now();lastCloudVersion=version||lastCloudVersion;isRemote=false;const ae=document.activeElement,editing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modalOpen=!document.getElementById('bizModal').classList.contains('hidden');if(!editing&&!modalOpen)render();else pendingRender=true;badge('online','已同步');}
 async function startSync(){
   if(typeof supabase==='undefined'){badge('off','离线模式');firstSync=true;return;}try{sb=supabase.createClient(SB_URL,SB_KEY);}catch(e){sb=null;badge('off','离线模式');firstSync=true;return;}
-  badge('syncing','连接中…');try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;badge('online','已连接');render();subscribe();doSave();}catch(e){console.error('连接失败',e);firstSync=true;badge('off','离线模式，等待恢复');}
+  badge('syncing','连接中…');try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);seedPriceList();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;badge('online','已连接');render();subscribe();doSave();}catch(e){console.error('连接失败',e);firstSync=true;badge('off','离线模式，等待恢复');}
   setInterval(async()=>{if(!sb||saving||saveTimer||isRemote)return;try{const remote=await readRemote();if(remote.state&&remote.time>lastCloudTime)applyRemote(remote.state,remote.version);}catch(e){}},30000);
 }
 
 /* ===== 启动 ===== */
 applyRole();
 startSync();
+window.addEventListener('focus',refreshFromFocus);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFromFocus();});
 </script>
 </body>
 </html>
