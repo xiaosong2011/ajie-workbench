@@ -411,10 +411,12 @@ function priceForWeight(tpl,w){
   return hit?{price:num(hit.price),cat:hit.category||'洗护'}:null;
 }
 function flowAmountField(cat){return cat==='寄养'?'board':'wash';}
+function serviceIsBanded(tpl){return active('serviceCatalog').some(s=>svcTemplate(s.name)===tpl&&svcBand(s.name));}
 function round2(n){return Math.round(num(n)*100)/100;}
 function calcFlowPrice(){
   const f=document.getElementById('bizForm');if(!f)return;
   const form=new FormData(f),svc=String(form.get('service')||''),w=num(form.get('weight')),d=num(form.get('discount'))||10;
+  const wEl=f.querySelector('[name="weight"]');if(wEl&&w>0)wEl.style.borderColor='';
   const hint=document.getElementById('flowOrigHint');
   const res=priceForWeight(svc,w);
   if(!res){if(hint)hint.textContent=svc?(w?'该项目没有匹配到对应体重档位（可能为面议），请手动填写金额。':'输入体重后自动按价目表取价。'):'选择服务项目并输入体重后自动取价。';return;}
@@ -875,8 +877,9 @@ function flowRow(f){
     <td class="boss auto">${monthOf(f.date)||'—'}</td>
     <td><input class="cell" list="petNamesList" placeholder="选宠物或手输" value="${esc(f.customer)}" oninput="uf('${f.id}','customer',this.value,this)" onchange="flowPickPet('${f.id}',this.value,this)"></td>
     <td><input class="cell" data-flow-field="phone" placeholder="电话" value="${esc(f.phone||'')}" oninput="uf('${f.id}','phone',this.value,this)"></td>
-    <td><input class="cell num" data-flow-field="weight" type="number" step="0.1" placeholder="体重kg" value="${esc(f.weight||'')}" oninput="uf('${f.id}','weight',this.value,this)"></td>
-    <td><input class="cell" placeholder="洗澡/精洗/驱虫" value="${esc(f.service)}" style="${f.service?'':'border-color:#ef5b5b'}" oninput="uf('${f.id}','service',this.value,this)"></td>    <td class="edit"><input class="cell num" data-amt="wash" type="number" placeholder="¥ 如55" value="${esc(f.wash)}" oninput="uf('${f.id}','wash',this.value,this)"></td>
+    <td><input class="cell num" data-flow-field="weight" type="number" step="0.1" placeholder="体重kg" value="${esc(f.weight||'')}" style="${serviceIsBanded(svcTemplate(f.service))&&num(f.weight)<=0?'border-color:#ef5b5b':''}" oninput="uf('${f.id}','weight',this.value,this)" onchange="flowWeightCheck('${f.id}',this)"></td>
+    <td><input class="cell" placeholder="洗澡/精洗/驱虫" value="${esc(f.service)}" style="${f.service?'':'border-color:#ef5b5b'}" oninput="uf('${f.id}','service',this.value,this)"></td>
+    <td class="edit"><input class="cell num" data-amt="wash" type="number" placeholder="¥ 如55" value="${esc(f.wash)}" oninput="uf('${f.id}','wash',this.value,this)"></td>
     <td class="edit"><input class="cell num" data-amt="board" type="number" placeholder="¥ 如80" value="${esc(f.board)}" oninput="uf('${f.id}','board',this.value,this)"></td>
     <td class="edit"><input class="cell num" data-amt="goods" type="number" placeholder="¥ 如30" value="${esc(f.goods)}" oninput="uf('${f.id}','goods',this.value,this)"></td>
     <td class="edit"><input class="cell num" type="number" min="0" max="10" step="0.1" title="折扣（折）" value="${esc(f.discount==null?10:f.discount)}" oninput="ufDiscount('${f.id}',this.value,this)"></td>
@@ -920,6 +923,7 @@ function uf(id,k,v,el){
   }
   f[k]=v;f._ts=nowTs();changed();
   if(k==='weight'||k==='service')autoPriceInline(f,el);
+  if(k==='service'&&serviceIsBanded(svcTemplate(f.service))&&num(f.weight)<=0)toast('该项目按体重分档计价，请填写体重');
   const tr=el?el.closest('tr'):null;if(!tr)return;
   const autos=tr.querySelectorAll('.boss.auto');
   if(k==='date'&&autos[0])autos[0].textContent=monthOf(f.date)||'—';
@@ -937,6 +941,12 @@ function autoPriceInline(f,el){
   const di=tr.querySelector('input[title="折扣（折）"]');if(di)di.value=d;
   const autos=tr.querySelectorAll('.boss.auto');if(autos.length)autos[autos.length-1].textContent=fmt(num(f.wash)+num(f.board)+num(f.goods));
 }
+function flowWeightCheck(id,el){
+  const f=S.flows.find(x=>x.id===id);if(!f||f.sourceOrderId)return;
+  const need=serviceIsBanded(svcTemplate(f.service))&&num(f.weight)<=0;
+  if(el)el.style.borderColor=need?'#ef5b5b':'';
+  if(need)toast('该项目按体重分档计价，请填写体重');
+}
 function ufDiscount(id,v,el){
   const f=S.flows.find(x=>x.id===id);if(!f||f.sourceOrderId)return;
   const n=num(v),dd=(n>0&&n<=10)?n:10;
@@ -953,7 +963,7 @@ function addFlow(){
     <label class="field"><span>日期 *</span><input class="cell" type="date" name="date" value="${localDate()}"></label>
     <label class="field"><span>客户 / 宠物</span><input class="cell" list="petNamesList" name="customer" placeholder="输入宠物名自动匹配，也可手输"></label>
     <label class="field"><span>电话</span><input class="cell" name="phone" placeholder="选填"></label>
-    <label class="field"><span>体重(kg)</span><input class="cell num" type="number" step="0.1" name="weight" placeholder="输入后自动取价" oninput="calcFlowPrice()"></label>
+    <label class="field"><span>体重(kg)</span><input class="cell num" type="number" step="0.1" name="weight" placeholder="分档项目必填" oninput="calcFlowPrice()"></label>
     <label class="field wide"><span>服务项目 *</span><select class="cell" name="service" required onchange="calcFlowPrice()">${opts(flowServiceTemplates(),'','请选择项目')}</select></label>
     <label class="field"><span>折扣（折）</span><input class="cell num" type="number" min="0" max="10" step="0.1" name="discount" value="10" oninput="calcFlowPrice()"></label>
     <div class="field wide note" id="flowOrigHint">选择服务项目并输入体重后，自动按价目表取价。</div>
@@ -964,7 +974,7 @@ function addFlow(){
     <label class="field"><span>耗材支出</span><input class="cell num" type="number" min="0" step="0.01" name="material" placeholder="¥ 选填"></label>
     <label class="field"><span>填写人 *</span><select class="cell" name="recorder" required>${opts(S.staffList||DEFAULT_STAFF,'','请选择')}</select></label>
     <label class="field wide"><span>备注</span><input class="cell" name="note" placeholder="选填"></label>
-  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品收入至少填写一项。自动取价后仍可手动修改金额。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
+  </div><div class="note mt-2">服务项目、收款方式、填写人必填；洗护 / 寄养 / 用品收入至少填写一项。按体重分档计价的项目需填写体重；自动取价后仍可手动修改金额。</div>${modalFooter('保存流水','document.getElementById(\'bizForm\').requestSubmit()')}</form>`,true);
 }
 function saveNewFlow(){
   const service=fd('service'),pay=fd('pay'),recorder=fd('recorder');
@@ -972,8 +982,10 @@ function saveNewFlow(){
   if(!service)return toast('请填写服务项目');
   if(!pay)return toast('请选择收款方式');
   if(!recorder)return toast('请选择填写人');
+  const weightVal=fd('weight');
+  if(serviceIsBanded(service)&&num(weightVal)<=0){const wEl=document.querySelector('#bizForm [name="weight"]');if(wEl){wEl.style.borderColor='#ef5b5b';wEl.focus();}return toast('该项目按体重分档计价，请先填写体重');}
   if(wash+board+goods<=0)return toast('洗护 / 寄养 / 用品收入至少填写一项');
-  let customer=fd('customer'),phone=fd('phone'),weight=fd('weight');
+  let customer=fd('customer'),phone=fd('phone'),weight=weightVal;
   const pet=active('pets').find(p=>(p.name||'').trim()===customer.trim());
   if(pet){const owner=byId('customers',pet.customerId);customer=(owner?owner.name+' / ':'')+pet.name;if(!phone&&owner&&owner.phone)phone=owner.phone;if(!weight&&pet.weight)weight=pet.weight;}
   const discount=num(fd('discount'))||10,res=priceForWeight(service,num(weight));
