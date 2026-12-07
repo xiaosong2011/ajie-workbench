@@ -211,7 +211,7 @@
 
   <header class="mb-5 anim header-card">
     <div class="flex items-center gap-3 flex-wrap">
-      <div class="logo" aria-hidden="true" style="cursor:pointer" ondblclick="onLogoDbl()"><svg viewBox="0 0 120 120"><use href="#pet-dog"/></svg></div>
+      <div class="logo" aria-hidden="true" style="cursor:pointer" onclick="onLogoClick()" ondblclick="onLogoDbl()"><svg viewBox="0 0 120 120"><use href="#pet-dog"/></svg></div>
       <div class="min-w-0">
         <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight grad-text">Happy 小狗宠物店 · 经营工作台</h1>
         <p class="text-xs" style="color:var(--ink-3)" id="roleLine">员工工作台 · 客户、预约、开单一站式处理</p>
@@ -647,7 +647,8 @@ function netHTML(net){if(net<0&&profitHidden)return '<span style="letter-spacing
 function eyeHTML(net){if(net>=0)return '';return `<button type="button" class="eye-btn" onclick="event.stopPropagation();toggleProfit()" title="${profitHidden?'点击显示净利润':'点击隐藏净利润'}">${profitHidden?'👁️':'🙈'}</button>`;}
 const getPwd=()=>localStorage.getItem('pet_boss_pwd')||'8888';
 function onRoleBtn(){boss?logout():openPwd();}
-function onLogoDbl(){if(boss){logout();toast('已退出老板模式');}else openPwd();}
+function onLogoClick(){if(!boss)openPwd();}
+function onLogoDbl(){if(boss){logout();toast('已退出老板模式');}}
 function openPwd(){document.getElementById('pwdModal').classList.remove('hidden');document.getElementById('pwdErr').textContent='';const i=document.getElementById('pwdInput');i.value='';setTimeout(()=>i.focus(),60);}
 function closePwd(){document.getElementById('pwdModal').classList.add('hidden');}
 function tryLogin(){if(document.getElementById('pwdInput').value===getPwd()){boss=true;localStorage.setItem('pet_boss','1');closePwd();cur='overview';applyRole();}else document.getElementById('pwdErr').textContent='密码错误，请重试';}
