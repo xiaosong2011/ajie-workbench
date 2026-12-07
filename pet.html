@@ -996,7 +996,7 @@ function renderPosModal(){
   changePosPickerOptions();
   syncPosCustomZhe();
 }
-function changePosCustomer(id){posDraft.customerId=id;posDraft.petId='';posDraft.weight='';if(id){const ps=active('pets').filter(p=>p.customerId===id);if(ps.length){const hist=active('orders').filter(o=>o.customerId===id&&ps.some(x=>x.id===o.petId)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||((b._ts||0)-(a._ts||0)));const p=(hist.length&&ps.find(x=>x.id===hist[0].petId))||ps[0];posDraft.petId=p.id;posDraft.weight=p.weight||'';}}posDraft.payments.forEach(p=>{if(p.method==='次卡')p.cardId='';});renderPosModal();}
+function changePosCustomer(id){posDraft.customerId=id;posDraft.customerQuery='';posDraft.petId='';posDraft.weight='';if(id){const ps=active('pets').filter(p=>p.customerId===id);if(ps.length){const hist=active('orders').filter(o=>o.customerId===id&&ps.some(x=>x.id===o.petId)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||((b._ts||0)-(a._ts||0)));const p=(hist.length&&ps.find(x=>x.id===hist[0].petId))||ps[0];posDraft.petId=p.id;posDraft.weight=p.weight||'';}}posDraft.payments.forEach(p=>{if(p.method==='次卡')p.cardId='';});renderPosModal();}
 function changePosPet(id){posDraft.petId=id;const p=id?byId('pets',id):null;if(p){if(p.customerId){posDraft.customerId=p.customerId;const c=byId('customers',p.customerId);posDraft.customerQuery=c?c.name:'';}posDraft.weight=p.weight||'';}else{posDraft.weight='';}renderPosModal();}
 function posSpecies(){const p=posDraft&&posDraft.petId?byId('pets',posDraft.petId):null;return (p&&p.species)||(posDraft&&posDraft.newSpecies)||'';}
 function svcPetIcon(name){const n=String(name||'');if(/猫/.test(n))return '🐱';if(/狗|犬/.test(n))return '🐶';return '🐾';}
