@@ -131,6 +131,23 @@
   .mobile-list{display:none}.desktop-list{display:block}.metric-line{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
   @media(max-width:640px){.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.desktop-list{display:none}.mobile-list{display:grid;gap:10px}.toolbar .search{max-width:none;width:100%}.biz-grid{grid-template-columns:1fr}.modal-mask{padding:10px}.biz-modal{max-height:94vh}.tab{padding:9px 13px;font-size:13px}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.anim{opacity:1}}
+  /* ===== 电脑 / 大屏适配 ===== */
+  @media(min-width:1024px){
+    .wrap{max-width:1320px;padding:24px 24px 90px}
+    th,td{padding:10px 10px}
+    table{font-size:13.5px}
+    .biz-modal{padding:24px}
+    #tabs .tab{padding:9px 15px}
+    .toolbar{margin-bottom:16px}
+  }
+  @media(min-width:1280px){
+    .wrap{max-width:1440px;padding:26px 28px 96px}
+    .form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .form-grid .wide{grid-column:1/-1}
+    .kpi .v{font-size:26px}
+    .big-num{font-size:46px}
+    .biz-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  }
   /* ===== 订单小票打印（80mm 热敏） ===== */
   #printArea{display:none}
   @media print{
@@ -535,7 +552,7 @@ function byId(k,id){return active(k).find(x=>x.id===id);}
 function allMonths(){const s=new Set(BASE_MONTHS);liveFlows().forEach(f=>{const m=monthOf(f.date);if(m)s.add(m);});Object.keys(S.ledger||{}).forEach(m=>s.add(m));active('orders').forEach(o=>{const m=monthOf(o.date);if(m)s.add(m);});return [...s].filter(m=>m>=LEDGER_START).sort();}
 function emptyBox(text){return `<div class="empty"><div class="empty-pets" aria-hidden="true"><svg class="dog" viewBox="0 0 120 120"><use href="#pet-dog"/></svg><svg class="cat" viewBox="0 0 120 120"><use href="#pet-cat"/></svg></div>${esc(text)}</div>`;}
 function toast(msg){const box=document.getElementById('toastBox');box.innerHTML=`<div class="toast">${esc(msg)}</div>`;setTimeout(()=>box.innerHTML='',2800);}
-function openBizModal(title,body,wide=false){const c=document.getElementById('bizModalCard');c.style.maxWidth=wide?'860px':'680px';c.innerHTML=`<div class="flex items-center gap-3 mb-4"><div class="text-lg font-bold flex-1">${esc(title)}</div><button class="del" onclick="closeBizModal()" aria-label="关闭">✕</button></div>${body}`;document.getElementById('bizModal').classList.remove('hidden');}
+function openBizModal(title,body,wide=false){const c=document.getElementById('bizModalCard');c.style.maxWidth=wide?'min(1040px,96vw)':'min(680px,96vw)';c.innerHTML=`<div class="flex items-center gap-3 mb-4"><div class="text-lg font-bold flex-1">${esc(title)}</div><button class="del" onclick="closeBizModal()" aria-label="关闭">✕</button></div>${body}`;document.getElementById('bizModal').classList.remove('hidden');}
 function closeBizModal(){document.getElementById('bizModal').classList.add('hidden');document.getElementById('bizModalCard').innerHTML='';posDraft=null;flushPendingRender();}
 function fd(name){const f=document.getElementById('bizForm');return f?String(new FormData(f).get(name)||'').trim():'';}
 function modalFooter(ok='保存',fn=''){return `<div class="flex gap-2 mt-5"><button type="button" class="btn btn-accent flex-1 justify-center" ${fn?`onclick="${fn}"`:''}>${esc(ok)}</button><button type="button" class="btn" onclick="closeBizModal()">取消</button></div>`;}
