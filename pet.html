@@ -209,7 +209,7 @@
 
   <header class="mb-5 anim header-card">
     <div class="flex items-center gap-3 flex-wrap">
-      <div class="logo" aria-hidden="true"><svg viewBox="0 0 120 120"><use href="#pet-dog"/></svg></div>
+      <div class="logo" aria-hidden="true" style="cursor:pointer" ondblclick="onLogoDbl()"><svg viewBox="0 0 120 120"><use href="#pet-dog"/></svg></div>
       <div class="min-w-0">
         <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight grad-text">Happy 小狗宠物店 · 经营工作台</h1>
         <p class="text-xs" style="color:var(--ink-3)" id="roleLine">员工工作台 · 客户、预约、开单一站式处理</p>
@@ -221,7 +221,6 @@
       <div class="header-actions flex items-center gap-2">
         <span class="badge" id="opDaysBadge" style="background:var(--good-soft);color:var(--good)">🛡️ 安全运营 — 天</span>
         <span class="badge off" id="syncBadge"><span class="dot"></span><span id="syncText">连接中…</span></span>
-        <button class="btn" id="roleBtn" onclick="onRoleBtn()">🔒 老板登录</button>
       </div>
     </div>
   </header>
@@ -349,6 +348,8 @@
             <input id="delPwdChange" class="cell" style="max-width:160px;border:1px solid var(--line);background:#fff" placeholder="输入新的删除密码">
             <button class="btn" onclick="changeDeletePwd()">修改删除密码</button>
           </div>
+          <div class="note mb-2 mt-3">当前为老板模式。退出后回到员工工作台，左上角图标双击可再次登录。</div>
+          <div><button class="btn" onclick="logout()">退出老板模式</button></div>
         </div>
       </div>
     </div>
@@ -640,6 +641,7 @@ function dueCare(){const end=localDate(new Date(Date.now()+30*86400000));return 
 let boss=localStorage.getItem('pet_boss')==='1';
 const getPwd=()=>localStorage.getItem('pet_boss_pwd')||'8888';
 function onRoleBtn(){boss?logout():openPwd();}
+function onLogoDbl(){if(!boss)openPwd();}
 function openPwd(){document.getElementById('pwdModal').classList.remove('hidden');document.getElementById('pwdErr').textContent='';const i=document.getElementById('pwdInput');i.value='';setTimeout(()=>i.focus(),60);}
 function closePwd(){document.getElementById('pwdModal').classList.add('hidden');}
 function tryLogin(){if(document.getElementById('pwdInput').value===getPwd()){boss=true;localStorage.setItem('pet_boss','1');closePwd();cur='overview';applyRole();}else document.getElementById('pwdErr').textContent='密码错误，请重试';}
@@ -651,7 +653,6 @@ function applyRole(){
   const visible=TABS.filter(t=>boss||!t[2]),groups=[];
   visible.forEach(t=>{const g=t[3]||'其他';let grp=groups.find(x=>x.name===g);if(!grp){grp={name:g,items:[]};groups.push(grp);}grp.items.push(t);});
   document.getElementById('tabs').innerHTML=groups.map((g,gi)=>`<div class="nav-group ${gi===groups.length-1?'last':''}"><span class="nav-label">${g.name}</span>${g.items.map(t=>`<div class="tab ${cur===t[0]?'active':''}" data-t="${t[0]}" onclick="go('${t[0]}')">${t[1]}</div>`).join('')}</div>`).join('');
-  document.getElementById('roleBtn').textContent=boss?'退出老板':'老板登录';
   document.getElementById('roleLine').textContent=boss?'老板模式 · 全店客户、账务、库存与利润一览':'员工工作台 · 客户、预约、开单自动同步';
   document.getElementById('flowBossHint').textContent=boss?'':'（利润等经营数据需老板密码查看）';
   if(!boss&&TABS.find(t=>t[0]===cur&&t[2]))cur='today';
