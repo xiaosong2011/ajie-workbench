@@ -1,19 +1,51 @@
 {
-  "updatedAt": "2026-12-14 04:11:36",
+  "updatedAt": "2026-12-14 22:04:06",
   "cities": {
     "hunan": {
       "name": "长沙(湖南)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.96"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.47"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.67"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.76"
+        }
+      ],
+      "date": "2026年12月14日",
+      "nextAdjust": "下次油价12月10日24时调整"
     },
     "beijing": {
       "name": "北京",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.02"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.54"
+        },
+        {
+          "name": "98号汽油",
+          "price": "10.04"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.74"
+        }
+      ],
+      "date": "2026年12月14日",
+      "nextAdjust": "下次油价12月10日24时调整"
     },
     "shanghai": {
       "name": "上海",
