@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,minimum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>老板入口 · Happy 小狗宠物店</title>
+<style>
+  body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#f3f8f7;color:#18343c}
+  .box{text-align:center;padding:28px 22px}
+  .dot{width:44px;height:44px;margin:0 auto 14px;border-radius:50%;
+    border:4px solid #dfecea;border-top-color:#20b8a6;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  p{font-size:14px;color:#4b656d;margin:8px 0}
+  a{color:#20b8a6}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="dot"></div>
+  <p>正在打开老板工作台…</p>
+  <p><a id="lk" href="pet.html?boss=1">如果没有自动跳转，点这里</a></p>
+</div>
+<script>
+location.replace('pet.html?boss=1');
+</script>
+</body>
+</html>
