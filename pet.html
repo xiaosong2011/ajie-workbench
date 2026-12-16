@@ -199,7 +199,13 @@
   .wizard-suggestion:hover,.wizard-choice:hover,.wizard-item-card:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(28,74,80,.10);border-color:#b9ded6}
   .wizard-item-card{border-radius:16px;background:linear-gradient(170deg,#fff,#f7fcfa);position:relative}
   .wizard-item-card .money{font-weight:800;font-size:15px}
-  .wizard-item-card.selected{background:linear-gradient(160deg,#c9eee2,#bfe3f5);border:2px solid #22b394;box-shadow:0 8px 18px rgba(32,184,166,.26);padding:11px}
+  .wizard-item-card.selected{padding:13px;border:0;overflow:hidden;background:#d5f3e8;animation:wizGlow 2.4s ease-in-out infinite}
+  .wizard-item-card.selected::before{content:'';position:absolute;left:50%;top:50%;width:340px;height:340px;transform:translate(-50%,-50%);background:conic-gradient(#0ca678,#2b8bb0,#f2b84b,#7c9ef5,#ef7d7d,#0ca678);animation:wizSpin 2.4s linear infinite}
+  .wizard-item-card.selected::after{content:'';position:absolute;inset:4px;border-radius:12px;background:linear-gradient(160deg,#d5f3e8,#c7e9f9)}
+  .wizard-item-card.selected>*{position:relative;z-index:2}
+  .wizard-item-card.selected:hover{transform:translateY(-1px)}
+  @keyframes wizSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  @keyframes wizGlow{0%,100%{box-shadow:0 6px 18px rgba(32,184,166,.28)}50%{box-shadow:0 10px 28px rgba(32,184,166,.55),0 0 0 3px rgba(32,184,166,.18)}}
   .wizard-item-card.selected b{color:#0a6e5f}
   .wizard-item-card.selected small{color:#2f7d70}
   .wizard-item-card.selected .money{color:#0a7a68}
