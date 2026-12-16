@@ -314,7 +314,7 @@ avatarMarkup(name, size)  // 统一输出容器 + SVG
 | 经营总览、月度台账、保本测算、会员账务、库存、提成工资、参数 | ❌ | ✅ |
 
 - 老板入口：`?boss=1`（`boss.html` 就是跳转到这里），点 logo 弹密码框。
-- 默认老板密码 `8888`，存在 `localStorage['pet_boss_pwd']`，可在参数页修改。
+- 老板密码**由老板在交接时单独提供**（存于 `localStorage['pet_boss_pwd']`，可在参数页修改；不要写进公开仓库或文档）。
 - 登录态：`localStorage['pet_boss'] = '1'`。
 - 删除订单另有独立密码：`localStorage['pet_delete_pwd']`。
 - **注意**：这是「防误操作」级别的权限，不是安全认证；真正的数据保护靠 Supabase RLS。
@@ -451,7 +451,7 @@ CSS 变量在样式表开头：`--brand1`、`--brand2`、`--good`、`--grad` 等
 - [ ] Supabase 项目控制台权限（`aofcpsdmdzvzsfdvisxu`）
 - [ ] Trae 站点权限（site-id `37pjlmqvjy9tj4zasb1`）
 - [ ] GitHub 仓库 `xiaosong2011/ajie-workbench` 写权限
-- [ ] 确认老板密码（默认 `8888`）与删除密码
+- [ ] 老板密码与删除订单密码（请老板单独提供，勿写入文档）
 - [ ] 上线前从「参数与备份」导出一份最新数据 JSON 留档
 
 有问题先查本文档第 6 章（业务规则）和第 8 章（同步机制），90% 的疑问都在里面。
