@@ -1744,8 +1744,17 @@ async function doSave(){
   syncPromise=(async()=>{saving=true;badge('syncing','同步中…');const revision=saveRevision;try{for(let attempt=0;attempt<4;attempt++){const remote=await readRemote(),candidate=mergeStates(S,remote.state),written=await writeRemote(candidate,remote.version);if(!written)continue;S=mergeStates(S,candidate);lastCloudVersion=written.version;lastCloudTime=written.time;lastSaveTs=written.version;saveLocal();badge('online','已同步');if(saveRevision!==revision)queueSave();return;}throw new Error('云端版本持续冲突，请稍后重试');}catch(e){console.error('保存失败',e);badge('error','同步失败');}finally{saving=false;}})();
   try{return await syncPromise;}finally{syncPromise=null;}
 }
+async function ensureCloud(){
+  if(cloudOk&&firstSync)return true;
+  try{
+    const remote=await readRemote();
+    if(!firstSync){if(remote.state)S=mergeStates(S,remote.state);syncAllWashCommissions();seedPriceList();reconcileCatalog();alignPriceParams();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;render();}
+    cloudOk=true;lastSyncError='';badge('online','已连接');return true;
+  }catch(e){cloudOk=false;lastSyncError=e.message||String(e);return false;}
+}
 async function transact(mutator){
-  if(!firstSync||!cloudOk||navigator.onLine===false)throw new Error('该资金/库存操作必须联网完成，请检查连接');if(syncPromise){await syncPromise;return transact(mutator);}
+  if(!(cloudOk&&firstSync)){const ok=await ensureCloud();if(!ok)throw new Error('连不上云端：请检查手机网络（或切换一下 Wi-Fi / 流量）后再点一次，本单数据不会丢失');}
+  if(syncPromise){await syncPromise;return transact(mutator);}
   const run=(async()=>{saving=true;badge('syncing','安全提交中…');try{for(let attempt=0;attempt<4;attempt++){const remote=await readRemote(),base=mergeStates(S,remote.state);S=base;const candidate=clone(base);S=candidate;let result;try{result=mutator();}catch(e){S=base;saveLocal();throw e;}let written;try{written=await writeRemote(candidate,remote.version);}catch(e){S=base;saveLocal();throw e;}if(!written){S=base;saveLocal();continue;}S=mergeStates(S,candidate);lastCloudVersion=written.version;lastCloudTime=written.time;lastSaveTs=written.version;saveLocal();badge('online','已同步');return result;}throw new Error('云端版本冲突较多，本次未提交，请重试');}catch(e){badge('error',e.message||'提交失败');throw e;}finally{saving=false;}})();syncPromise=run;try{return await run;}finally{if(syncPromise===run)syncPromise=null;}
 }
 let pendingRender=false;function flushPendingRender(){if(pendingRender){pendingRender=false;render();}}
@@ -1755,7 +1764,9 @@ async function startSync(){
   sb=true;badge('syncing','连接中…');
   try{const remote=await readRemote();if(remote.state)S=mergeStates(S,remote.state);syncAllWashCommissions();seedPriceList();reconcileCatalog();alignPriceParams();lastCloudVersion=remote.version;lastCloudTime=remote.time;saveLocal();firstSync=true;cloudOk=true;lastSyncError='';badge('online','已连接');render();doSave();}
   catch(e){console.error('连接失败',e);firstSync=true;cloudOk=false;lastSyncError=e.message||String(e);badge('off','离线模式，等待恢复');}
-  setInterval(async()=>{if(saving||saveTimer||isRemote)return;const wasOff=document.getElementById('syncBadge').classList.contains('off');try{const remote=await readRemote();cloudOk=true;if(remote.state&&remote.time>lastCloudTime){lastSyncError='';applyRemote(remote.state,remote.version);}else if(wasOff){lastSyncError='';badge('online','已连接');}}catch(e){cloudOk=false;lastSyncError=e.message||String(e);if(wasOff)badge('off','离线模式，等待恢复');}},30000);
+  setInterval(async()=>{if(saving||isRemote)return;const wasOff=document.getElementById('syncBadge').classList.contains('off');try{const remote=await readRemote();cloudOk=true;firstSync=true;if(remote.state&&remote.time>lastCloudTime){lastSyncError='';applyRemote(remote.state,remote.version);}else if(wasOff){lastSyncError='';badge('online','已连接');}}catch(e){cloudOk=false;lastSyncError=e.message||String(e);if(wasOff)badge('off','离线模式，等待恢复');}},12000);
+  window.addEventListener('online',()=>{ensureCloud().then(ok=>{if(ok)doSave();});});
+  setInterval(()=>{if(!cloudOk&&navigator.onLine!==false)ensureCloud();},15000);
 }
 
 /* ===== 启动 ===== */
