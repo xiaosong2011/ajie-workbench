@@ -1746,6 +1746,35 @@ async function writeRemote(state,version){
   try{const rows=await sbFetch(TABLE,{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({workspace_id:WS,data:state})});const row=Array.isArray(rows)?rows[0]:rows;return{version:row.updated_at,time:new Date(row.updated_at).getTime()};}catch(e){if(e.status===409||/23505|duplicate/i.test(e.message))return null;throw e;}
 }
 function queueSave(){if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(doSave,450);}
+const BOOK_WS='ajie-pet-book-';let bookingBusy=false;
+function plusHourStr(s){const d=new Date(s);d.setHours(d.getHours()+1);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
+async function syncBookings(){
+  if(bookingBusy||!cloudOk||!firstSync)return;bookingBusy=true;
+  try{
+    const rows=await sbFetch(TABLE+'?workspace_id=like.'+BOOK_WS+'*&select=*',{method:'GET'});
+    const list=(Array.isArray(rows)?rows:[]).filter(r=>r&&r.data&&r.data.type==='booking'&&r.data.imported!==true);
+    for(const row of list){
+      const b=row.data;
+      await transact(()=>{
+        let cust=b.phone?active('customers').find(c=>String(c.phone||'').trim()===String(b.phone).trim()):null;
+        if(!cust){cust=Object.assign(makeRec(),{name:b.name||'顾客',phone:b.phone||'',note:'顾客自助预约',_ts:nowTs()});S.customers.push(cust);}
+        let pet=null;
+        if(b.petName){
+          pet=active('pets').find(p=>p.customerId===cust.id&&p.name===b.petName);
+          if(!pet){const sp=/猫/.test(b.petType||'')?'猫咪':'狗狗';pet=Object.assign(makeRec(),{customerId:cust.id,name:b.petName,species:sp,breed:b.petType||'待确认',weight:'',_ts:nowTs()});S.pets.push(pet);}
+        }
+        const start=b.date+'T'+(b.time||'10:00');
+        if(!active('appointments').find(a=>a.customerId===cust.id&&a.start===start)){
+          S.appointments.push(Object.assign(makeRec(),{customerId:cust.id,petId:pet?pet.id:'',staff:'',start,end:plusHourStr(start),service:b.service||'洗护',note:['来源：顾客自助预约',b.petType?'品种/体型：'+b.petType:'',b.note?'顾客备注：'+b.note:''].filter(Boolean).join('；'),status:'待到店',_ts:nowTs()}));
+        }
+        return 1;
+      });
+      try{await sbFetch(TABLE+'?workspace_id=eq.'+encodeURIComponent(row.workspace_id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({data:Object.assign({},b,{imported:true,importedAt:new Date().toISOString()})})});}catch(_){}
+    }
+    if(list.length){render();toast('收到 '+list.length+' 条顾客自助预约');}
+  }catch(e){}
+  finally{bookingBusy=false;}
+}
 async function doSave(){
   if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}if(!firstSync||!cloudOk){badge('off','本地已保存');return;}if(syncPromise){queueSave();return syncPromise;}
   syncPromise=(async()=>{saving=true;badge('syncing','同步中…');const revision=saveRevision;try{for(let attempt=0;attempt<4;attempt++){const remote=await readRemote(),candidate=mergeStates(S,remote.state),written=await writeRemote(candidate,remote.version);if(!written)continue;S=mergeStates(S,candidate);lastCloudVersion=written.version;lastCloudTime=written.time;lastSaveTs=written.version;saveLocal();badge('online','已同步');if(saveRevision!==revision)queueSave();return;}throw new Error('云端版本持续冲突，请稍后重试');}catch(e){console.error('保存失败',e);badge('error','同步失败');}finally{saving=false;}})();
@@ -1774,6 +1803,8 @@ async function startSync(){
   setInterval(async()=>{if(saving||isRemote)return;const wasOff=document.getElementById('syncBadge').classList.contains('off');try{const remote=await readRemote();cloudOk=true;firstSync=true;if(remote.state&&remote.time>lastCloudTime){lastSyncError='';applyRemote(remote.state,remote.version);}else if(wasOff){lastSyncError='';badge('online','已连接');}}catch(e){cloudOk=false;lastSyncError=e.message||String(e);if(wasOff)badge('off','离线模式，等待恢复');}},12000);
   window.addEventListener('online',()=>{ensureCloud().then(ok=>{if(ok)doSave();});});
   setInterval(()=>{if(!cloudOk&&navigator.onLine!==false)ensureCloud();},15000);
+  setTimeout(()=>{syncBookings();},2000);
+  setInterval(()=>{if(cloudOk)syncBookings();},45000);
 }
 
 /* ===== 启动 ===== */

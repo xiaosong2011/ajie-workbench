@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#20b8a6">
+<title>在线预约 · Happy 小狗宠物店</title>
+<style>
+  :root{
+    --brand1:#20b8a6; --brand2:#3b82f6; --ink:#0f2e2b; --sub:#5c7a76;
+    --line:#e3efec; --bg:#f4fbf9; --good:#0ca678;
+    --grad:linear-gradient(135deg,#20b8a6 0%,#3b82f6 100%);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:var(--bg);min-height:100dvh;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden;
+    padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  }
+  /* ---------- 背景装饰 ---------- */
+  .bg-orb{position:fixed;border-radius:50%;filter:blur(60px);opacity:.45;pointer-events:none;z-index:0}
+  .o1{width:320px;height:320px;background:#9ff0e2;top:-110px;left:-90px;animation:drift1 18s ease-in-out infinite}
+  .o2{width:280px;height:280px;background:#bcd7ff;top:180px;right:-120px;animation:drift2 22s ease-in-out infinite}
+  .o3{width:260px;height:260px;background:#ffe6b8;bottom:60px;left:-110px;animation:drift1 26s ease-in-out infinite reverse}
+  @keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(28px,36px) scale(1.12)}}
+  @keyframes drift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-34px,24px) scale(1.08)}}
+
+  .wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:18px 16px 0}
+
+  /* ---------- 品牌头 ---------- */
+  .brand{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.82);backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:12px 14px;
+    box-shadow:0 10px 30px rgba(24,120,110,.10)}
+  .logo{width:46px;height:46px;border-radius:15px;background:var(--grad);display:grid;place-items:center;
+    font-size:24px;box-shadow:0 8px 18px rgba(32,184,166,.32);flex:none}
+  .brand-t{font-weight:800;font-size:16px;letter-spacing:.2px}
+  .brand-s{font-size:11.5px;color:var(--sub);margin-top:2px}
+
+  /* ---------- Hero ---------- */
+  .hero{margin-top:20px;text-align:center;padding:0 6px}
+  .hero h1{font-size:29px;line-height:1.24;margin:0 0 10px;font-weight:900;letter-spacing:-.3px}
+  .hero h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{margin:0;color:var(--sub);font-size:13.5px;line-height:1.6}
+  .pills{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .pill{font-size:11.5px;font-weight:700;color:#0a6e5f;background:#e2f7f1;border:1px solid #c6ece3;
+    padding:6px 11px;border-radius:999px;display:flex;align-items:center;gap:4px}
+
+  /* ---------- 服务卡 ---------- */
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 10px}
+  .sec-title h2{font-size:15px;margin:0;font-weight:800}
+  .sec-title span{font-size:11.5px;color:var(--sub)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .svc{position:relative;background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:14px;
+    text-align:left;cursor:pointer;transition:.22s;box-shadow:0 4px 14px rgba(20,90,80,.05);overflow:hidden}
+  .svc:active{transform:scale(.975)}
+  .svc .ico{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:13px;
+    background:#e3f7f1;color:#0b7a6a;margin-bottom:10px}
+  .svc .ico svg,.opt .e svg{width:24px;height:24px;display:block}
+  .svc b{display:block;font-size:13.5px;font-weight:800;margin-bottom:3px}
+  .svc small{font-size:11px;color:var(--sub);line-height:1.45}
+  .svc .go{position:absolute;right:12px;bottom:12px;width:22px;height:22px;border-radius:50%;
+    background:#eef7f5;color:#0a6e5f;display:grid;place-items:center;font-size:12px;font-weight:900}
+
+  /* ---------- 底部主按钮 ---------- */
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,rgba(255,255,255,.97) 55%,rgba(255,255,255,0));backdrop-filter:blur(8px)}
+  .dock-in{max-width:520px;margin:0 auto}
+  .btn-main{width:100%;border:0;border-radius:16px;padding:16px;font-size:16px;font-weight:800;color:#fff;
+    background:var(--grad);box-shadow:0 12px 26px rgba(32,150,170,.34);letter-spacing:.3px;
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:.2s;cursor:pointer;position:relative;overflow:hidden}
+  .btn-main:active{transform:scale(.985)}
+  .btn-main::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);
+    transform:translateX(-120%);animation:shine 3.4s ease-in-out infinite}
+  @keyframes shine{0%,55%{transform:translateX(-120%)}80%,100%{transform:translateX(120%)}}
+
+  .shop{margin:22px 4px 8px;text-align:center;font-size:11.5px;color:var(--sub);line-height:1.8}
+  .shop b{color:var(--ink)}
+
+  /* ---------- 弹窗 ---------- */
+  .mask{position:fixed;inset:0;background:rgba(12,45,42,.42);backdrop-filter:blur(3px);z-index:50;
+    opacity:0;pointer-events:none;transition:opacity .28s}
+  .mask.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:50%;bottom:0;z-index:51;background:#fff;width:100%;max-width:520px;
+    border-radius:26px 26px 0 0;max-height:92dvh;display:flex;flex-direction:column;
+    transform:translate(-50%,102%);transition:transform .34s cubic-bezier(.22,1,.36,1);
+    box-shadow:0 -18px 50px rgba(10,60,55,.22)}
+  .sheet.on{transform:translate(-50%,0)}
+  .sheet-grab{width:38px;height:4px;border-radius:99px;background:#dbe9e6;margin:10px auto 0;flex:none}
+  .sheet-head{padding:10px 20px 6px;display:flex;align-items:center;justify-content:space-between;flex:none}
+  .sheet-head b{font-size:16px;font-weight:800}
+  .x{width:30px;height:30px;border:0;border-radius:50%;background:#f1f7f6;color:#5c7a76;font-size:15px;
+    display:grid;place-items:center;cursor:pointer}
+  .sheet-body{padding:4px 20px 18px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1}
+
+  /* 步骤条 */
+  .steps{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 0 16px}
+  .dot{display:block;flex:none;width:8px;height:8px;min-width:8px;border-radius:99px;background:#cde3de;transition:.3s}
+  .dot.on{width:26px;min-width:26px;background:var(--grad)}
+  .dot.done{background:var(--good)}
+
+  .label{font-size:12px;font-weight:800;color:var(--sub);margin:16px 0 8px;letter-spacing:.3px}
+  .label:first-child{margin-top:4px}
+
+  /* 选项行 */
+  .opt{width:100%;display:flex;align-items:center;gap:11px;background:#fbfefd;border:1.5px solid var(--line);
+    border-radius:15px;padding:13px 14px;margin-bottom:9px;cursor:pointer;transition:.18s;text-align:left;
+    font-family:inherit;font-size:14px;color:var(--ink)}
+  .opt:active{transform:scale(.985)}
+  .opt .e{width:34px;height:34px;border-radius:11px;background:#eaf8f4;color:#0f8f7c;display:flex;
+    align-items:center;justify-content:center;flex:none}
+  .opt.sel .e{background:var(--grad);color:#fff}
+  .opt .t{flex:1;min-width:0}
+  .opt .t b{display:block;font-size:14px;font-weight:800}
+  .opt .t small{display:block;font-size:11px;color:var(--sub);margin-top:2px}
+  .opt .chk{width:20px;height:20px;border-radius:50%;border:2px solid #d6e6e3;flex:none;display:grid;place-items:center;
+    color:#fff;font-size:11px;font-weight:900;transition:.2s}
+  .opt.sel{background:#eefaf6;border-color:#7fdcc9;box-shadow:0 6px 16px rgba(32,184,166,.16)}
+  .opt.sel .chk{background:var(--grad);border-color:transparent}
+
+  /* 日期横滑 */
+  .dates{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .dates::-webkit-scrollbar{display:none}
+  .date{flex:none;width:62px;padding:11px 0;border-radius:15px;border:1.5px solid var(--line);background:#fbfefd;
+    text-align:center;cursor:pointer;transition:.18s;font-family:inherit}
+  .date small{display:block;font-size:10.5px;color:var(--sub);margin-bottom:3px}
+  .date b{font-size:16px;font-weight:800;display:block}
+  .date i{display:block;font-size:10px;color:var(--sub);font-style:normal;margin-top:2px}
+  .date.sel{background:var(--grad);border-color:transparent;box-shadow:0 8px 18px rgba(32,150,170,.30)}
+  .date.sel small,.date.sel b,.date.sel i{color:#fff}
+
+  .times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .time{padding:11px 0;border-radius:12px;border:1.5px solid var(--line);background:#fbfefd;
+    font-size:13px;font-weight:700;cursor:pointer;transition:.18s;font-family:inherit;color:var(--ink)}
+  .time.sel{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 14px rgba(32,150,170,.28)}
+
+  /* 表单 */
+  .field{margin-bottom:11px}
+  .field label{display:block;font-size:12px;font-weight:800;color:var(--sub);margin-bottom:6px}
+  .field input,.field textarea{width:100%;border:1.5px solid var(--line);border-radius:13px;padding:13px 14px;
+    font-size:15px;font-family:inherit;color:var(--ink);background:#fbfefd;outline:none;transition:.18s;appearance:none}
+  .field input:focus,.field textarea:focus{border-color:#7fdcc9;background:#fff;box-shadow:0 0 0 4px rgba(32,184,166,.10)}
+  .field textarea{min-height:72px;resize:none;line-height:1.55}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+
+  .bar{display:flex;gap:10px;margin-top:18px;padding-bottom:4px}
+  .btn-ghost{flex:none;width:104px;border:1.5px solid var(--line);background:#fff;border-radius:15px;padding:15px;
+    font-size:14.5px;font-weight:800;color:var(--sub);cursor:pointer;font-family:inherit}
+  .btn-next{flex:1;border:0;border-radius:15px;padding:15px;font-size:15.5px;font-weight:800;color:#fff;
+    background:var(--grad);box-shadow:0 10px 22px rgba(32,150,170,.30);cursor:pointer;font-family:inherit;transition:.2s}
+  .btn-next:active{transform:scale(.985)}
+  .btn-next:disabled{opacity:.55;box-shadow:none}
+
+  /* 完成页 */
+  .donebox{padding:26px 8px 10px;text-align:center}
+  .ok{width:78px;height:78px;margin:0 auto 16px;border-radius:50%;background:var(--grad);display:grid;place-items:center;
+    box-shadow:0 16px 34px rgba(32,150,170,.36);animation:pop .55s cubic-bezier(.2,1.4,.4,1) both}
+  .ok svg{width:38px;height:38px}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+  .donebox h3{font-size:20px;margin:0 0 8px;font-weight:900}
+  .donebox p{margin:0;font-size:13.5px;color:var(--sub);line-height:1.7}
+  .summary{background:#f5fbf9;border:1px solid #e2f2ed;border-radius:16px;padding:14px 16px;margin:18px 0 4px;text-align:left}
+  .summary div{display:flex;justify-content:space-between;font-size:13px;padding:5px 0}
+  .summary div span:first-child{color:var(--sub)}
+  .summary div span:last-child{font-weight:800}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+  .cf{position:absolute;width:8px;height:13px;border-radius:2px;opacity:0;animation:fall 2.4s ease-in forwards}
+  @keyframes fall{0%{opacity:1;transform:translateY(-10vh) rotate(0)}100%{opacity:0;transform:translateY(105vh) rotate(620deg)}}
+  .toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-140%);z-index:80;background:rgba(15,46,43,.94);
+    color:#fff;font-size:13.5px;font-weight:600;padding:11px 18px;border-radius:13px;transition:.3s;max-width:88vw;text-align:center}
+  .toast.on{transform:translate(-50%,0)}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (min-width:560px){.grid{grid-template-columns:1fr 1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="bg-orb o1"></div><div class="bg-orb o2"></div><div class="bg-orb o3"></div>
+
+<div class="wrap">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff" width="27" height="27" aria-hidden="true"><ellipse cx="7.2" cy="8.4" rx="2.1" ry="2.9" transform="rotate(-16 7.2 8.4)"/><ellipse cx="12" cy="6.9" rx="2.1" ry="3"/><ellipse cx="16.8" cy="8.4" rx="2.1" ry="2.9" transform="rotate(16 16.8 8.4)"/><ellipse cx="4.7" cy="13.2" rx="1.8" ry="2.5" transform="rotate(-40 4.7 13.2)"/><ellipse cx="19.3" cy="13.2" rx="1.8" ry="2.5" transform="rotate(40 19.3 13.2)"/><path d="M12 11.2c3.1 0 5.6 2.4 5.6 5.1 0 2.1-1.6 3.3-3.5 3.3-.8 0-1.3-.4-2.1-.4s-1.3.4-2.1.4c-1.9 0-3.5-1.2-3.5-3.3 0-2.7 2.5-5.1 5.6-5.1z"/></svg></div>
+    <div>
+      <div class="brand-t">Happy 小狗宠物店</div>
+      <div class="brand-s">专业洗护 · 美容造型 · 温柔对待每一只毛孩子</div>
+    </div>
+  </div>
+
+  <div class="hero">
+    <h1>在线预约<br><em>3 分钟搞定</em></h1>
+    <p>选好服务和时间，我们提前为您留位<br>到店直接做，不用排队等</p>
+    <div class="pills">
+      <span class="pill">免排队</span>
+      <span class="pill">一对一</span>
+      <span class="pill">到店确认</span>
+    </div>
+  </div>
+
+  <div class="sec-title"><h2>我们提供的服务</h2><span>点击即可预约</span></div>
+  <div class="grid" id="svcGrid"></div>
+
+  <div class="shop">
+    <b>营业时间</b> 每天 09:30 – 20:00<br>
+    <b>地址</b> 请导航搜索「Happy 小狗宠物店」<br>
+    <b>温馨提示</b> 预约提交后我们会电话与您确认
+  </div>
+</div>
+
+<div class="dock">
+  <div class="dock-in">
+    <button class="btn-main" onclick="openSheet('')">立即预约</button>
+  </div>
+</div>
+
+<div class="mask" id="mask" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head">
+    <b id="sheetTitle">预约服务</b>
+    <button class="x" onclick="closeSheet()">✕</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ====== 店铺可改配置 ====== */
+const SHOP = {
+  sbUrl: 'https://aofcpsdmdzvzsfdvisxu.supabase.co',
+  sbKey: 'sb_publishable_fPeWq7ZPmMAGhNtEIgKqAg_l4oiZK7Y',
+  table: 'workbench_data',
+  wsPrefix: 'ajie-pet-book-',   // 员工端按此前缀拉取预约
+  openTime: 10,                 // 可预约开始小时
+  closeTime: 19                 // 可预约结束小时
+};
+
+const ICONS={
+  wash:'<path d="M3.4 12h17.2v3.1A4.9 4.9 0 0 1 15.7 20H8.3a4.9 4.9 0 0 1-4.9-4.9V12z"/><path d="M6.6 12V6.5A2.3 2.3 0 0 1 11.2 6"/><path d="M16.6 12V8.4"/>',
+  beauty:'<circle cx="6.2" cy="17.8" r="2.4"/><circle cx="17.8" cy="17.8" r="2.4"/><path d="M7.9 16.1 17.4 4.5"/><path d="M16.1 16.1 6.6 4.5"/>',
+  nail:'<path d="M9 4.6c1.5-1 4.5-1 6 0"/><path d="M8.2 8.2c2.2-1.5 5.4-1.5 7.6 0"/><path d="M7.4 11.9c2.9-2 6.3-2 9.2 0"/><path d="M8.1 15.5c2.2-1.4 5.6-1.4 7.8 0"/><path d="M10.5 19.2h3"/>',
+  spa:'<circle cx="8.6" cy="9.2" r="3.5"/><circle cx="16.3" cy="13.4" r="2.5"/><circle cx="7.9" cy="16.9" r="2"/>',
+  shave:'<rect x="6.4" y="3.6" width="11.2" height="7.8" rx="2"/><path d="M8.5 11.4v5.3"/><path d="M12 11.4v6.5"/><path d="M15.5 11.4v5.3"/>',
+  other:'<ellipse cx="7.4" cy="8.7" rx="1.85" ry="2.55"/><ellipse cx="12" cy="6.9" rx="1.85" ry="2.65"/><ellipse cx="16.6" cy="8.7" rx="1.85" ry="2.55"/><path d="M12 11.5c2.9 0 5.1 2.3 5.1 4.8 0 1.9-1.5 3-3.3 3-.8 0-1.1-.4-1.8-.4s-1 .4-1.8.4c-1.8 0-3.3-1.1-3.3-3 0-2.5 2.2-4.8 5.1-4.8z"/>'
+};
+function icon(id){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[id]||ICONS.other)+'</svg>';
+}
+
+const SERVICES = [
+  {id:'wash',    name:'基础洗护', desc:'洗澡 + 吹干 + 梳毛'},
+  {id:'beauty',  name:'美容造型', desc:'修剪造型 + 洗护'},
+  {id:'nail',    name:'剪指甲', desc:'指甲修剪 + 磨甲'},
+  {id:'spa',     name:'药浴 SPA', desc:'皮肤护理 + 舒缓'},
+  {id:'shave',   name:'剃毛造型', desc:'全身剃毛 + 造型'},
+  {id:'other',   name:'其他需求', desc:'备注里告诉我们'}
+];
+
+const d = {
+  service:'', date:'', time:'', name:'', phone:'', petName:'', petType:'', note:''
+};
+let step = 1;
+
+/* ---------- 服务卡片 ---------- */
+document.getElementById('svcGrid').innerHTML = SERVICES.map(s=>`
+  <button class="svc" onclick="openSheet('${s.id}')">
+    <span class="ico">${icon(s.id)}</span>
+    <b>${s.name}</b>
+    <small>${s.desc}</small>
+    <span class="go">›</span>
+  </button>`).join('');
+
+/* ---------- 日期列表 ---------- */
+function dateList(){
+  const out=[], W=['周日','周一','周二','周三','周四','周五','周六'];
+  for(let i=0;i<7;i++){
+    const dt=new Date(); dt.setDate(dt.getDate()+i);
+    out.push({
+      v:`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`,
+      m:dt.getMonth()+1, d:dt.getDate(), w:i===0?'今天':(i===1?'明天':W[dt.getDay()])
+    });
+  }
+  return out;
+}
+function timeList(){
+  const out=[];
+  for(let h=SHOP.openTime;h<=SHOP.closeTime;h++) out.push(String(h).padStart(2,'0')+':00');
+  return out;
+}
+
+/* ---------- 打开 / 关闭弹窗 ---------- */
+function openSheet(serviceId){
+  if(serviceId) d.service=serviceId;
+  step = serviceId?2:1;
+  document.getElementById('mask').classList.add('on');
+  document.getElementById('sheet').classList.add('on');
+  renderStep();
+}
+function closeSheet(){
+  document.getElementById('mask').classList.remove('on');
+  document.getElementById('sheet').classList.remove('on');
+}
+function renderStep(){
+  const body=document.getElementById('sheetBody');
+  const title=document.getElementById('sheetTitle');
+  const dots=[1,2,3].map(i=>`<span class="dot ${i===step?'on':(i<step?'done':'')}"></span>`).join('');
+  const steps=`<div class="steps">${dots}</div>`;
+
+  if(step===1){
+    title.textContent='选一个服务';
+    body.innerHTML = steps + `<div class="label">服务项目</div>` +
+      SERVICES.map(s=>`<button class="opt ${d.service===s.id?'sel':''}" onclick="pickService('${s.id}')">
+        <span class="e">${icon(s.id)}</span>
+        <span class="t"><b>${s.name}</b><small>${s.desc}</small></span>
+        <span class="chk">${d.service===s.id?'✓':''}</span>
+      </button>`).join('') +
+      `<div class="bar"><button class="btn-next" onclick="nextStep()">下一步</button></div>`;
+  }
+
+  if(step===2){
+    title.textContent='选个时间';
+    const ds=dateList();
+    if(!d.date) d.date=ds[0].v;
+    body.innerHTML = steps + `<div class="label">选择日期</div>
+      <div class="dates">`+ds.map(x=>`<button class="date ${d.date===x.v?'sel':''}" onclick="pickDate('${x.v}')">
+        <small>${x.w}</small><b>${x.d}</b><i>${x.m}月</i></button>`).join('')+`</div>
+      <div class="label">选择时段</div>
+      <div class="times">`+timeList().map(t=>`<button class="time ${d.time===t?'sel':''}" onclick="pickTime('${t}')">${t}</button>`).join('')+`</div>
+      <div class="bar"><button class="btn-ghost" onclick="prevStep()">上一步</button><button class="btn-next" onclick="nextStep()">下一步</button></div>`;
+  }
+
+  if(step===3){
+    title.textContent='留下联系方式';
+    body.innerHTML = steps + `
+      <div class="field"><label>您的称呼 *</label><input id="f_name" value="${esc(d.name)}" placeholder="例如：王女士"></div>
+      <div class="field"><label>手机号 *</label><input id="f_phone" type="tel" inputmode="numeric" maxlength="11" value="${esc(d.phone)}" placeholder="方便我们联系您"></div>
+      <div class="row2">
+        <div class="field"><label>宠物名字</label><input id="f_pet" value="${esc(d.petName)}" placeholder="例如：豆豆"></div>
+        <div class="field"><label>品种 / 体型</label><input id="f_type" value="${esc(d.petType)}" placeholder="例如：泰迪 小型"></div>
+      </div>
+      <div class="field"><label>备注（可选）</label><textarea id="f_note" placeholder="比如：怕水、不要剃太短、需要接送…">${esc(d.note)}</textarea></div>
+      <div class="bar"><button class="btn-ghost" onclick="prevStep()">上一步</button><button class="btn-next" id="btnSub" onclick="submitBooking()">提交预约</button></div>`;
+  }
+
+  if(step===4){
+    title.textContent='预约成功';
+    const s=SERVICES.find(x=>x.id===d.service)||{name:'服务'};
+    const dd=d.date.split('-');
+    body.innerHTML = `
+      <div class="donebox">
+        <div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg></div>
+        <h3>预约已提交！</h3>
+        <p>我们会尽快电话与您确认<br>请留意来电，感谢信任</p>
+        <div class="summary">
+          <div><span>服务</span><span>${s.name}</span></div>
+          <div><span>时间</span><span>${dd[1]}月${dd[2]}日 ${d.time}</span></div>
+          <div><span>宠物</span><span>${esc(d.petName)||'—'}</span></div>
+          <div><span>联系电话</span><span>${esc(d.phone)}</span></div>
+        </div>
+        <div class="bar"><button class="btn-next" onclick="closeSheet()">好的，谢谢</button></div>
+      </div>`;
+    confetti();
+  }
+  document.getElementById('sheet').style.maxHeight = step===4?'86dvh':'92dvh';
+}
+
+function pickService(id){ d.service=id; renderStep(); }
+function pickDate(v){ d.date=v; renderStep(); }
+function pickTime(t){ d.time=t; renderStep(); }
+function prevStep(){ if(step>1){step--; renderStep();} }
+function nextStep(){
+  if(step===1 && !d.service) return toast('请先选一个服务');
+  if(step===2 && !d.time) return toast('请选一个时间段');
+  step++; renderStep();
+}
+
+/* ---------- 提交 ---------- */
+async function submitBooking(){
+  const name=(document.getElementById('f_name').value||'').trim();
+  const phone=(document.getElementById('f_phone').value||'').trim();
+  const petName=(document.getElementById('f_pet').value||'').trim();
+  const petType=(document.getElementById('f_type').value||'').trim();
+  const note=(document.getElementById('f_note').value||'').trim();
+  if(!name) return toast('请填写您的称呼');
+  if(!/^1[3-9]\d{9}$/.test(phone)) return toast('请填写正确的 11 位手机号');
+  d.name=name; d.phone=phone; d.petName=petName; d.petType=petType; d.note=note;
+
+  const btn=document.getElementById('btnSub');
+  btn.disabled=true; btn.textContent='提交中…';
+  const payload={
+    workspace_id: SHOP.wsPrefix + Date.now() + '-' + Math.random().toString(36).slice(2,7),
+    updated_at: new Date().toISOString(),
+    data:{
+      type:'booking', status:'待确认', source:'顾客自助',
+      service:(SERVICES.find(x=>x.id===d.service)||{}).name||'',
+      serviceId:d.service, date:d.date, time:d.time,
+      name, phone, petName, petType, note,
+      createdAt:new Date().toISOString()
+    }
+  };
+  try{
+    const res=await fetch(`${SHOP.sbUrl}/rest/v1/${SHOP.table}`,{
+      method:'POST',
+      headers:{
+        'apikey':SHOP.sbKey,
+        'Authorization':'Bearer '+SHOP.sbKey,
+        'Content-Type':'application/json',
+        'Prefer':'return=minimal'
+      },
+      body:JSON.stringify([payload])
+    });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    step=4; renderStep();
+  }catch(e){
+    btn.disabled=false; btn.textContent='提交预约';
+    toast('提交失败，请检查网络后重试');
+  }
+}
+
+/* ---------- 小工具 ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let toastTimer;
+function toast(m){
+  const t=document.getElementById('toast');
+  t.textContent=m; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),2400);
+}
+function confetti(){
+  const box=document.createElement('div'); box.className='confetti';
+  const colors=['#20b8a6','#3b82f6','#f2b84b','#ef7d7d','#8b7cf5','#0ca678'];
+  for(let i=0;i<22;i++){
+    const p=document.createElement('i'); p.className='cf';
+    p.style.left=(Math.random()*100)+'%';
+    p.style.background=colors[i%colors.length];
+    p.style.animationDelay=(Math.random()*.5)+'s';
+    p.style.animationDuration=(1.8+Math.random()*.9)+'s';
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(()=>box.remove(),3600);
+}
+</script>
+</body>
+</html>
