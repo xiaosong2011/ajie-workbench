@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19 00:17:07",
+  "updatedAt": "2026-12-19 05:58:10",
   "cities": {
     "hunan": {
       "name": "长沙(湖南)",
@@ -49,10 +49,26 @@
     },
     "shanghai": {
       "name": "上海",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.98"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.49"
+        },
+        {
+          "name": "98号汽油",
+          "price": "10.49"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.67"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "guangdong": {
       "name": "广州(广东)",
@@ -125,10 +141,26 @@
     },
     "sichuan": {
       "name": "成都(四川)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.11"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.67"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.89"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.73"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "zhejiang": {
       "name": "杭州(浙江)",
@@ -155,10 +187,26 @@
     },
     "jiangsu": {
       "name": "南京(江苏)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.99"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.49"
+        },
+        {
+          "name": "98号汽油",
+          "price": "10.56"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.65"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "henan": {
       "name": "郑州(河南)",
@@ -185,24 +233,72 @@
     },
     "shandong": {
       "name": "济南(山东)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.98"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.56"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.56"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.60"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "hebei": {
       "name": "石家庄(河北)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.01"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.46"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.28"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.69"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "fujian": {
       "name": "福州(福建)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.98"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.52"
+        },
+        {
+          "name": "98号汽油",
+          "price": "10.02"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.68"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "jiangxi": {
       "name": "南昌(江西)",
@@ -275,10 +371,26 @@
     },
     "guizhou": {
       "name": "贵阳(贵州)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.15"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.61"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.61"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.79"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "anhui": {
       "name": "合肥(安徽)",
@@ -328,10 +440,26 @@
     },
     "shanxi-3": {
       "name": "西安(陕西)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.90"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.35"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.54"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.58"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "heilongjiang": {
       "name": "哈尔滨(黑龙江)",
@@ -381,10 +509,26 @@
     },
     "liaoning": {
       "name": "沈阳(辽宁)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.08"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.64"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.47"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.58"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "hainan": {
       "name": "海口(海南)",
@@ -411,24 +555,72 @@
     },
     "gansu": {
       "name": "兰州(甘肃)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.02"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.56"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.13"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.59"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "qinghai": {
       "name": "西宁(青海)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.97"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.55"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.31"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.61"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "xinjiang": {
       "name": "乌鲁木齐(新疆)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.82"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.36"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.49"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.46"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "xizang": {
       "name": "拉萨(西藏)",
@@ -455,31 +647,95 @@
     },
     "ningxia": {
       "name": "银川(宁夏)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.91"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.36"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.54"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.57"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "neimenggu": {
       "name": "呼和浩特(内蒙古)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.02"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.52"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.31"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.54"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "chongqing": {
       "name": "重庆",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.08"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.53"
+        },
+        {
+          "name": "98号汽油",
+          "price": "10.31"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.75"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     },
     "tianjin": {
       "name": "天津",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "8.01"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.46"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.96"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.69"
+        }
+      ],
+      "date": "2026年12月19日",
+      "nextAdjust": "下次油价12月24日24时调整"
     }
   }
 }
