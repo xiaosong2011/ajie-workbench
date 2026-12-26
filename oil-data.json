@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26 16:04:14",
+  "updatedAt": "2026-12-26 20:39:59",
   "cities": {
     "hunan": {
       "name": "长沙(湖南)",
@@ -279,10 +279,26 @@
     },
     "fujian": {
       "name": "福州(福建)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.76"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.29"
+        },
+        {
+          "name": "98号汽油",
+          "price": "9.79"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.45"
+        }
+      ],
+      "date": "2026年12月26日",
+      "nextAdjust": "下次油价1月8日24时调整"
     },
     "jiangxi": {
       "name": "南昌(江西)",
