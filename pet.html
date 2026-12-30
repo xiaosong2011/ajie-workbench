@@ -161,6 +161,13 @@
   .ticket-head::before{left:-11px}
   .ticket-head::after{right:-11px}
   .ticket-body{padding:11px 14px 13px}
+  /* 新建预约：客户搜索结果（选中行高亮，其余浅色描边，命中关键词加框） */
+  .appt-hit{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer;transition:background .12s,border-color .12s,box-shadow .12s}
+  .appt-hit .note{margin-left:auto;color:var(--ink-3)}
+  .appt-hit.on{border-color:var(--brand1);background:#e9f9f5;box-shadow:0 0 0 2px rgba(32,184,166,.25)}
+  .appt-hit mark{background:#fff3bf;border:1px solid #eeda86;border-radius:4px;padding:0 2px;color:inherit;font-weight:700}
+  .appt-hit.on mark{background:#ffe79a;border-color:#e8c95c}
+  .appt-count{color:var(--ink-3);font-size:12px;margin-bottom:4px}
   /* 开单收银：订单卡片强化 */
   .order-card{position:relative;overflow:hidden;padding:0;border:1px solid #e1eeeb;border-radius:18px;background:linear-gradient(165deg,#ffffff 0%,#f5fbf9 52%,#edf5ff 100%);box-shadow:0 3px 14px rgba(28,74,80,.05)}
   .order-card::before{content:none}
@@ -1364,8 +1371,8 @@ function renderAppointments(){
   document.getElementById('appointmentsBody').innerHTML=`<div class="card p-4 sm:p-5 anim"><div class="toolbar"><div class="flex-1"><div class="font-bold text-base">预约排班</div><div class="note">同一员工或同一宠物时间重叠时会阻止保存</div></div><select class="cell" style="width:auto;min-width:110px;border:1px solid var(--line);background:#fff" onchange="view.appointmentStatus=this.value;renderAppointments()">${opts(['全部','待到店','已完成','已取消'],view.appointmentStatus,'')}</select><button class="btn btn-accent" onclick="openAppointmentForm()">新建预约</button></div>${list.length?`<div class="biz-grid">${cards}</div>`:emptyBox('该状态下暂无预约')}</div>`;
 }
 function refreshAppointmentPets(){const customerId=fd('customerId'),sel=document.querySelector('[name="petId"]');if(!sel)return;const current=sel.value;sel.innerHTML='<option value="">不指定</option>'+active('pets').filter(p=>!customerId||p.customerId===customerId).map(p=>`<option value="${p.id}">${esc(petLabel(p))}</option>`).join('');if([...sel.options].some(o=>o.value===current))sel.value=current;}
-function openAppointmentForm(id,customerId){const a=id?byId('appointments',id):{customerId:customerId||'',start:localDate()+'T09:00',end:localDate()+'T10:00',status:'待到店'},customers=active('customers'),pets=active('pets').filter(p=>!a.customerId||p.customerId===a.customerId);openBizModal(id?'编辑 / 改约':'新建预约',`<form id="bizForm" onsubmit="event.preventDefault();saveAppointment('${id||''}')"><div class="form-grid"><label class="field wide"><span>客户 / 宠物搜索 *</span><input class="cell" id="apptCustSearch" placeholder="输入客户名、电话或宠物名，点下方结果选中" oninput="apptSearch=this.value;renderApptCustomerList()"><input type="hidden" name="customerId" id="apptCustomerId" value="${a.customerId||''}"><div class="note mt-1" id="apptCustPicked">${a.customerId?'已选：'+esc(customerName(a.customerId)):'未选择客户'}</div></label><div class="wide" id="apptCustList"></div><label class="field"><span>宠物</span><select class="cell" name="petId"><option value="">不指定</option>${pets.map(p=>`<option value="${p.id}" ${p.id===a.petId?'selected':''}>${esc(petLabel(p))}</option>`).join('')}</select></label><label class="field"><span>开始时间 *</span><input class="cell" type="datetime-local" name="start" required value="${esc(a.start||'')}"></label><label class="field"><span>结束时间 *</span><input class="cell" type="datetime-local" name="end" required value="${esc(a.end||'')}"></label><label class="field"><span>员工</span><select class="cell" name="staff">${opts(S.staffList,a.staff,'未分配')}</select></label><label class="field"><span>服务内容</span><input class="cell" name="service" value="${esc(a.service||'')}" placeholder="洗护 / 寄养 / 美容"></label><label class="field wide"><span>备注</span><textarea class="cell" name="note">${esc(a.note||'')}</textarea></label></div>${modalFooter('保存预约','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);renderApptCustomerList();}
-let apptSearch='';
+function openAppointmentForm(id,customerId){const a=id?byId('appointments',id):{customerId:customerId||'',start:localDate()+'T09:00',end:localDate()+'T10:00',status:'待到店'},customers=active('customers'),pets=active('pets').filter(p=>!a.customerId||p.customerId===a.customerId);openBizModal(id?'编辑 / 改约':'新建预约',`<form id="bizForm" onsubmit="event.preventDefault();saveAppointment('${id||''}')"><div class="form-grid"><label class="field wide"><span>客户 / 宠物搜索 *</span><input class="cell" id="apptCustSearch" placeholder="输入客户名、电话或宠物名，↑↓ 选择、回车确认" oninput="apptSearch=this.value;apptActiveIdx=0;renderApptCustomerList()" onkeydown="apptKey(event)"><input type="hidden" name="customerId" id="apptCustomerId" value="${a.customerId||''}"><div class="note mt-1" id="apptCustPicked">${a.customerId?'已选：'+esc(customerName(a.customerId)):'未选择客户'}</div></label><div class="wide" id="apptCustList"></div><label class="field"><span>宠物</span><select class="cell" name="petId"><option value="">不指定</option>${pets.map(p=>`<option value="${p.id}" ${p.id===a.petId?'selected':''}>${esc(petLabel(p))}</option>`).join('')}</select></label><label class="field"><span>开始时间 *</span><input class="cell" type="datetime-local" name="start" required value="${esc(a.start||'')}"></label><label class="field"><span>结束时间 *</span><input class="cell" type="datetime-local" name="end" required value="${esc(a.end||'')}"></label><label class="field"><span>员工</span><select class="cell" name="staff">${opts(S.staffList,a.staff,'未分配')}</select></label><label class="field"><span>服务内容</span><input class="cell" name="service" value="${esc(a.service||'')}" placeholder="洗护 / 寄养 / 美容"></label><label class="field wide"><span>备注</span><textarea class="cell" name="note">${esc(a.note||'')}</textarea></label></div>${modalFooter('保存预约','document.getElementById(\'bizForm\').requestSubmit()')}</form>`);renderApptCustomerList();}
+let apptSearch='',apptActiveIdx=0,apptRowsCache=[];
 function apptPetHitId(pets){const kw=String(apptSearch||'').trim().toLowerCase();if(!kw)return '';const p=pets.find(x=>String(x.name||'').toLowerCase().includes(kw));return p?p.id:'';}
 function apptCustomerRows(){
   const kw=String(apptSearch||'').trim().toLowerCase();
@@ -1373,10 +1380,31 @@ function apptCustomerRows(){
     .filter(x=>!kw||[x.c.name,x.c.phone].concat(x.pets.map(p=>p.name)).filter(Boolean).join(' ').toLowerCase().includes(kw))
     .slice(0,8);
 }
+/* 把命中的关键词用方框标出来，其余文字原样转义 */
+function apptHitText(text){
+  const t=String(text==null?'':text),k=String(apptSearch||'').trim();
+  if(!k)return esc(t);
+  const lower=t.toLowerCase(),kl=k.toLowerCase();let out='',i=0;
+  while(i<t.length){const j=lower.indexOf(kl,i);if(j<0){out+=esc(t.slice(i));break;}out+=esc(t.slice(i,j))+'<mark>'+esc(t.slice(j,j+kl.length))+'</mark>';i=j+kl.length;}
+  return out;
+}
 function renderApptCustomerList(){
   const box=document.getElementById('apptCustList');if(!box)return;
   const cur=(document.getElementById('apptCustomerId')||{}).value||'',rows=apptCustomerRows();
-  box.innerHTML=rows.length?`<div style="max-height:190px;overflow:auto">${rows.map(({c,pets})=>`<button type="button" class="btn sm w-full justify-start" style="margin-bottom:4px" onclick="pickApptCustomer('${c.id}','${apptPetHitId(pets)}')">${esc(c.name)}${c.id===cur?' ✓':''}<span class="note" style="margin-left:6px">${esc(c.phone||'')}${pets.length?' · '+esc(pets.map(p=>p.name).join('/')):''}</span></button>`).join('')}</div>`:'<div class="note">没有匹配的客户，可先去「客户宠物」新增</div>';
+  apptRowsCache=rows.map(({c,pets})=>({c,petId:apptPetHitId(pets)}));
+  if(apptActiveIdx>=apptRowsCache.length)apptActiveIdx=0;
+  box.innerHTML=rows.length?`<div class="appt-count">匹配 ${rows.length} 条 · ↑↓ 切换，回车或点击选中</div><div style="max-height:200px;overflow:auto">${rows.map(({c,pets},i)=>`<button type="button" class="appt-hit${i===apptActiveIdx?' on':''}" onmouseenter="apptSetActive(${i})" onclick="pickApptCustomer('${c.id}','${apptRowsCache[i].petId}')"><b>${apptHitText(c.name)}</b>${c.id===cur?'<span class="note" style="margin-left:4px">✓</span>':''}<span class="note">${apptHitText(c.phone||'')}${pets.length?' · '+pets.map(p=>apptHitText(p.name)).join(' / '):''}</span></button>`).join('')}</div>`:'<div class="note">没有匹配的客户，可先去「客户宠物」新增</div>';
+}
+function apptSetActive(i){
+  apptActiveIdx=i;
+  Array.prototype.forEach.call(document.querySelectorAll('.appt-hit'),(el,k)=>el.classList.toggle('on',k===i));
+  const on=document.querySelector('.appt-hit.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest'});
+}
+function apptKey(e){
+  const n=apptRowsCache.length;if(!n)return;
+  if(e.key==='ArrowDown'){e.preventDefault();apptSetActive((apptActiveIdx+1)%n);}
+  else if(e.key==='ArrowUp'){e.preventDefault();apptSetActive((apptActiveIdx-1+n)%n);}
+  else if(e.key==='Enter'){e.preventDefault();const r=apptRowsCache[apptActiveIdx];if(r)pickApptCustomer(r.c.id,r.petId);}
 }
 function pickApptCustomer(id,petId){
   const hid=document.getElementById('apptCustomerId');if(hid)hid.value=id;
@@ -1385,7 +1413,7 @@ function pickApptCustomer(id,petId){
   const sel=document.querySelector('[name="petId"]');
   if(sel)sel.innerHTML='<option value="">不指定</option>'+pets.map(p=>`<option value="${p.id}" ${p.id===petId?'selected':''}>${esc(petLabel(p))}</option>`).join('');
   const s=document.getElementById('apptCustSearch');if(s)s.value='';
-  apptSearch='';renderApptCustomerList();
+  apptSearch='';apptActiveIdx=0;renderApptCustomerList();
 }
 function saveAppointment(id){const old=id?byId('appointments',id):null,a=Object.assign(old?clone(old):makeRec(),{customerId:fd('customerId'),petId:fd('petId'),staff:fd('staff'),start:fd('start'),end:fd('end'),service:fd('service'),note:fd('note'),status:old?old.status:'待到店',_ts:nowTs()});if(!a.customerId)return toast('请选择客户');if(a.petId&&(byId('pets',a.petId)||{}).customerId!==a.customerId)return toast('宠物不属于所选客户');const err=appointmentConflict(a);if(err)return toast(err);if(old)Object.assign(old,a);else S.appointments.push(a);changed();closeBizModal();render();toast('预约已保存');}
 async function cancelAppointment(id){const a=byId('appointments',id);if(!a||!await confirmDel('确定要取消这条预约吗？','取消不会影响任何财务记录。'))return;a.status='已取消';a._ts=nowTs();changed();render();toast('预约已取消');}
