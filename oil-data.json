@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01 03:35:24",
+  "updatedAt": "2027-01-01 12:17:37",
   "cities": {
     "hunan": {
       "name": "长沙(湖南)",
@@ -26,26 +26,10 @@
     },
     "beijing": {
       "name": "北京",
-      "prices": [
-        {
-          "name": "92号汽油",
-          "price": "7.80"
-        },
-        {
-          "name": "95号汽油",
-          "price": "8.30"
-        },
-        {
-          "name": "98号汽油",
-          "price": "9.80"
-        },
-        {
-          "name": "0号柴油",
-          "price": "7.50"
-        }
-      ],
-      "date": "2027年01月01日",
-      "nextAdjust": "下次油价1月8日24时调整"
+      "prices": [],
+      "date": "",
+      "nextAdjust": "",
+      "error": "HTTP Error 522: Connection Timeout with Origin Server"
     },
     "shanghai": {
       "name": "上海",
@@ -118,10 +102,26 @@
     },
     "hubei": {
       "name": "武汉(湖北)",
-      "prices": [],
-      "date": "",
-      "nextAdjust": "",
-      "error": "HTTP Error 522: Connection Timeout with Origin Server"
+      "prices": [
+        {
+          "name": "92号汽油",
+          "price": "7.81"
+        },
+        {
+          "name": "95号汽油",
+          "price": "8.36"
+        },
+        {
+          "name": "98号汽油",
+          "price": "10.16"
+        },
+        {
+          "name": "0号柴油",
+          "price": "7.45"
+        }
+      ],
+      "date": "2027年01月01日",
+      "nextAdjust": "下次油价1月8日24时调整"
     },
     "sichuan": {
       "name": "成都(四川)",
